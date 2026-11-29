@@ -476,8 +476,10 @@ export default function Rain() {
       t.inputEnabledAt = observation.inputAt
       hint.value = value < t.card.elixir ? 'higher' : 'lower'
       hintPulse.value += 1
+      // Reading the layout between the two class changes makes the browser
+      // apply the removal, so adding the class back starts the shake again.
       t.el.classList.remove('ed-rain__shake')
-      void t.el.offsetWidth
+      t.el.getBoundingClientRect()
       t.el.classList.add('ed-rain__shake')
     }
   }
