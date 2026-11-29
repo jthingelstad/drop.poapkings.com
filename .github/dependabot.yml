@@ -11,6 +11,13 @@ updates:
       # vitest and @vitest/* share a major: a lone bump of either fails.
       vitest:
         patterns: ["vitest", "@vitest/*"]
+      # The browser CI jobs run in mcr.microsoft.com/playwright:v<version>-noble,
+      # which must match @playwright/test (scripts/tooling.test.mjs). Dependabot
+      # cannot move that tag, so its PR fails: land the bump as a hand PR that
+      # also moves the three `image:` lines in verify.yml and validate-main.yml.
+      # Its own group keeps it from holding up the rest of minor-and-patch.
+      playwright:
+        patterns: ["@playwright/test", "playwright", "playwright-core"]
       minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
