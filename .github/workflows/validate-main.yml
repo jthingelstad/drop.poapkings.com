@@ -113,9 +113,13 @@ jobs:
     runs-on: ubuntu-latest
     # The version-matched image carries Playwright's browsers and Linux
     # dependencies, so validation never waits on the hosted runner's apt mirror.
+    # --init gives the container a PID 1 that reaps dead processes. Without it
+    # the Vite dev server Playwright kills stays behind as a zombie, and Vite
+    # 8.4's command lock (node_modules/.vite/lock) reads a zombie as a live
+    # server: a second Playwright run in the same job then refuses to start.
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --user 1001
+      options: --user 1001 --init
     timeout-minutes: 25
     permissions:
       contents: read
