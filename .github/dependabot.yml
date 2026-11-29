@@ -18,6 +18,10 @@ updates:
       # Its own group keeps it from holding up the rest of minor-and-patch.
       playwright:
         patterns: ["@playwright/test", "playwright", "playwright-core"]
+      # stylelint-config-standard peers one stylelint major: a lone bump of
+      # either fails to install or to lint (stylelint 18 needed config 41).
+      stylelint:
+        patterns: ["stylelint", "stylelint-*"]
       minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
