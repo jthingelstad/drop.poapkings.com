@@ -32,7 +32,7 @@
     "@elixir-drop/contracts": "*",
     "@elixir-drop/game-data": "*",
     "@preact/signals": "^2.11.4",
-    "lucide-static": "^1.81.0",
+    "lucide-static": "^1.83.0",
     "marked": "^18.3.0",
     "motion": "^14.14.0",
     "pixi.js": "^8.23.0",
