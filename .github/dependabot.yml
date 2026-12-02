@@ -16,6 +16,9 @@ updates:
       # cannot move that tag, so its PR fails: land the bump as a hand PR that
       # also moves the three `image:` lines in verify.yml and validate-main.yml.
       # Its own group keeps it from holding up the rest of minor-and-patch.
+      # A Playwright bump moves every browser build, and a pull request runs
+      # only the tagged smoke outside Chromium. Before landing one, run the
+      # whole matrix on its branch: `gh workflow run verify.yml --ref <branch>`.
       playwright:
         patterns: ["@playwright/test", "playwright", "playwright-core"]
       # stylelint-config-standard peers one stylelint major: a lone bump of
@@ -25,6 +28,15 @@ updates:
       minor-and-patch:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # Held at 1.64.1 (2026-12-01). 1.65.1 and 1.65.2 ship a Firefox 159
+      # whose content process segfaults when a script reads
+      # `ariaLabelledByElements` on You > Account's section, which axe does:
+      # profile.spec.ts "the primary player from Elixir..." fails with "Page
+      # crashed" in the daily matrix. 1.64.1's Firefox 157 passes on the same
+      # tree. Try the next minor with that one test in the CI image first.
+      - dependency-name: "@playwright/test"
+        versions: ["1.65.x"]
     commit-message:
       prefix: deps
 
