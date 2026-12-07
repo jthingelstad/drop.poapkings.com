@@ -1,6 +1,6 @@
 {
-  "version": "2026-11-17",
-  "count": 121,
+  "version": "2026-12-07",
+  "count": 122,
   "cards": [
     {
       "id": 26000000,
@@ -922,6 +922,16 @@
       "evo": false,
       "hero": false,
       "icon": "/cards/26000107.png"
+    },
+    {
+      "id": 26000108,
+      "name": "Barbarian King",
+      "elixir": 7,
+      "rarity": "champion",
+      "type": "troop",
+      "evo": false,
+      "hero": false,
+      "icon": "/cards/26000108.png"
     },
     {
       "id": 27000000,

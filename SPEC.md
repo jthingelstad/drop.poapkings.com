@@ -127,8 +127,8 @@ packages/game-data/cards.json
 
 Current snapshot:
 
-- `version`: `2026-11-17`
-- `count`: `121`
+- `version`: `2026-12-07`
+- `count`: `122`
 
 The API is refreshed out-of-band because:
 
