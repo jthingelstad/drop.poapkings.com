@@ -500,4 +500,95 @@ describe('refresh cards', () => {
     })
     expect(readFileSync(join(root, 'apps/web/public/cards/26000107.png'))).toEqual(Buffer.from([9, 8, 7]))
   })
+
+  it('leaves a new card out of the snapshot until its artwork is published', () => {
+    const root = mkdtempSync(join(tmpdir(), 'drop-refresh-cards-'))
+    tempDirectories.push(root)
+
+    const scriptPath = join(root, 'apps/web/scripts/refresh-cards.mjs')
+    const cardsPath = join(root, 'packages/game-data/cards.json')
+    const knightArtPath = join(root, 'apps/web/public/cards/26000000.png')
+    mkdirSync(dirname(scriptPath), { recursive: true })
+    mkdirSync(dirname(cardsPath), { recursive: true })
+    mkdirSync(dirname(knightArtPath), { recursive: true })
+    copyFileSync(join(process.cwd(), 'scripts/refresh-cards.mjs'), scriptPath)
+    writeFileSync(join(root, '.env'), 'CR_API_TOKEN="test-token"\nMIRROR_IMAGES="true"\n')
+    const knight = {
+      id: 26000000,
+      name: 'Knight',
+      elixir: 3,
+      rarity: 'common',
+      type: 'troop',
+      evo: false,
+      hero: false,
+      icon: '/cards/26000000.png'
+    }
+    const before = JSON.stringify({ version: '2026-11-17', count: 1, cards: [knight] })
+    writeFileSync(cardsPath, before)
+    writeFileSync(knightArtPath, new Uint8Array([1, 2, 3]))
+
+    // The API lists the new card, but its image is not published anywhere yet.
+    const preload = `
+      const payload = ${JSON.stringify({
+        items: [
+          {
+            id: 26000000,
+            name: 'Knight',
+            elixirCost: 3,
+            rarity: 'Common',
+            maxEvolutionLevel: 0,
+            iconUrls: { medium: 'https://example.test/knight.png' }
+          },
+          {
+            id: 26009999,
+            name: 'Unpublished King',
+            elixirCost: 7,
+            rarity: 'Champion',
+            maxEvolutionLevel: 0,
+            iconUrls: { medium: 'https://example.test/unpublished-king.png' }
+          }
+        ],
+        supportItems: []
+      })};
+      globalThis.fetch = async (input, init = {}) => {
+        const url = String(input);
+        if (url.endsWith('/cards')) {
+          return new Response(JSON.stringify(payload), {
+            status: 200,
+            headers: { 'content-type': 'application/json' }
+          });
+        }
+        if (url === 'https://example.test/knight.png') {
+          return new Response(init.method === 'HEAD' ? null : new Uint8Array([1, 2, 3]), { status: 200 });
+        }
+        return new Response(null, { status: 404 });
+      };
+    `
+    const env = { ...process.env }
+    delete env.CR_API_TOKEN
+    delete env.CR_API_KEY
+    delete env.MIRROR_IMAGES
+    const run = (...flags: string[]) =>
+      spawnSync(
+        process.execPath,
+        ['--import', `data:text/javascript,${encodeURIComponent(preload)}`, scriptPath, ...flags],
+        {
+          encoding: 'utf8',
+          env
+        }
+      )
+
+    const dryRun = run('--dry-run')
+    expect(dryRun.status, dryRun.stderr).toBe(0)
+    expect(dryRun.stdout).not.toContain('Unpublished King')
+
+    // The unattended caller: nothing changed, so exit 0 and leave the snapshot alone.
+    const result = run('--write', '--exit-code')
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stderr).toContain(
+      'Unpublished King artwork is unavailable; leaving the card out until the official asset is published.'
+    )
+    expect(readFileSync(cardsPath, 'utf8')).toBe(before)
+    expect(existsSync(join(root, 'apps/web/public/cards/26009999.png'))).toBe(false)
+  })
 })
