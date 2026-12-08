@@ -102,8 +102,13 @@ The running app reads only the committed snapshot,
 
 **Refreshing.** otto-ops' `refresh-drop-cards` job runs
 `node apps/web/scripts/refresh-cards.mjs` every Monday and lands a change as a
-pull request (a new card's is held as a draft for its name tiles). Run it by
-hand after a known Supercell card update. It runs only on the managed host.
+pull request. Run it by hand after a known Supercell card update. It runs only
+on the managed host.
+
+A new card never lands by itself. Its pull request fails `validate` until a
+session adds the card's hand-set avatar crop
+(`apps/web/src/data/avatar-crops.ts`, reviewed at `#/avatar-audit`), and the
+job leaves that pull request open with auto-merge off.
 
 - The host's IP is allowlisted for the CR developer token.
 - The token is in the gitignored root `.env`.
@@ -134,7 +139,12 @@ variants beside it. A bare refresh would revert the icons to CDN URLs:
 
 The mirror is byte-identical. CR card art is **never resized, re-encoded, or
 otherwise altered**; CSS sizes it. A variant whose official art is not yet
-published stays off until its image can ship with it.
+published stays off until its image can ship with it, and so does a whole new
+card: the API can list a card before its image exists, and the refresh then
+leaves the card out of the snapshot and says so, every run, until the image
+answers (Barbarian King, 2026-12-07). `ICON_FALLBACKS` in the script can name
+published art from another host for one card, but only art with the official
+285 by 420 canvas: a different shape renders wrong everywhere a card is drawn.
 
 **What the snapshot holds.**
 

@@ -173,6 +173,7 @@ const EXCLUDED_CARD_IDS = new Set([
 ])
 
 const cards = []
+const heldForArt = []
 
 for (const card of data.items ?? []) {
   if (!('elixirCost' in card)) continue // skip supportItems that sneak in
@@ -211,6 +212,16 @@ for (const card of data.items ?? []) {
       } catch (e) {
         console.warn(`\nFailed to mirror ${card.name}: ${e.message}`)
       }
+    }
+    // The snapshot names this file, so it has to exist. A card the API lists
+    // before its art is published has no mirror yet: it stays out of the
+    // snapshot until its image can ship with it, as a variant does. Without
+    // this the snapshot pointed at a file that was never written (Barbarian
+    // King, 2026-12-07). A card already in the snapshot always has a mirror.
+    const hasArt = (await fileExists(fullPath)) || (DRY_RUN && (await imageIsAvailable(icon)))
+    if (!hasArt) {
+      heldForArt.push(card.name)
+      continue
     }
     icon = localPath
     // Mirror evo/hero images when present
@@ -259,6 +270,9 @@ for (const card of data.items ?? []) {
 }
 
 if (MIRROR) console.log() // newline after dots
+for (const name of heldForArt) {
+  console.warn(`${name} artwork is unavailable; leaving the card out until the official asset is published.`)
+}
 
 // Sort by id for stable diffs
 cards.sort((a, b) => a.id - b.id)
