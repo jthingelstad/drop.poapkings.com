@@ -51,9 +51,9 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.1.2",
-    "knip": "^6.50.0",
-    "oxlint": "^1.96.0",
+    "knip": "^6.54.0",
+    "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2004",
-    "prettier": "^3.10.1"
+    "prettier": "^3.10.2"
   }
 }
