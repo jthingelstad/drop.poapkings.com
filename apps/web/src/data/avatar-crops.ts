@@ -188,6 +188,8 @@ const AVATAR_CROP_OVERRIDES: Partial<Record<number, Partial<AvatarCrop>>> = {
   26000106: { x: 39, y: 49, scale: 1.37 },
   // Minion Giant
   26000107: { x: 50, y: 48, scale: 1.21 },
+  // Barbarian King
+  26000108: { x: 46, y: 40, scale: 1.33 },
   // Cannon
   27000000: { x: 56, y: 40, scale: 1.37 },
   // Goblin Hut
