@@ -26,11 +26,11 @@
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
     "jsdom": "^31.3.0",
-    "oxlint": "^1.97.0",
-    "prettier": "^3.10.2",
+    "oxlint": "^1.98.0",
+    "prettier": "^3.10.3",
     "stylelint": "^18.2.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.2",
+    "vite": "^8.4.4",
     "vitest": "^5.0.5"
   }
 }
