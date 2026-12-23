@@ -78,6 +78,23 @@ describe('API resilience', () => {
     expect(offline.value).toBe(false)
   })
 
+  it('notices a connection lost before it started listening', async () => {
+    const { offline, watchConnectivity } = await import('../../src/lib/api-availability')
+    expect(offline.value).toBe(false)
+
+    // The event fires while nothing is subscribed, as it does between the
+    // first paint and the app's mount effect.
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    window.dispatchEvent(new Event('offline'))
+    expect(offline.value).toBe(false)
+
+    const stop = watchConnectivity()
+    expect(offline.value).toBe(true)
+
+    onLine.mockRestore()
+    stop()
+  })
+
   it('keeps the game online when only the Updates feed is unavailable', async () => {
     const fetchMock = vi
       .fn()
