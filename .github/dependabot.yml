@@ -29,12 +29,10 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]
     ignore:
-      # Held at 1.64.1 (2026-12-01). 1.65.1 and 1.65.2 ship a Firefox 159
-      # whose content process segfaults when a script reads
-      # `ariaLabelledByElements` on You > Account's section, which axe does:
-      # profile.spec.ts "the primary player from Elixir..." fails with "Page
-      # crashed" in the daily matrix. 1.64.1's Firefox 157 passes on the same
-      # tree. Try the next minor with that one test in the CI image first.
+      # 1.65.1 and 1.65.2 ship a Firefox 159 whose content process segfaults
+      # when a script reads `ariaLabelledByElements` on You > Account's section,
+      # which axe does ("Page crashed" in the daily matrix, 2026-12-01). 1.66.1
+      # passed the whole matrix on 2026-12-23, so only 1.65 stays skipped.
       - dependency-name: "@playwright/test"
         versions: ["1.65.x"]
     commit-message:
