@@ -315,6 +315,10 @@ test('mobile install suggestion waits until the third browser session', async ({
       window.dispatchEvent(event)
     })
 
+  const sessionCount = () => page.evaluate(() => localStorage.getItem('elixirdrop:installSessionCount'))
+  // Let this page count its own session first. A late count would land after the
+  // reset below and leave '3' in storage before the reloaded page is listening.
+  await expect.poll(sessionCount).toBe('1')
   await makeInstallable()
   await expect(page.locator('.ed-installbar')).toHaveCount(0)
   await expect(page.locator('.ed-installrow')).toHaveCount(0)
@@ -328,7 +332,7 @@ test('mobile install suggestion waits until the third browser session', async ({
   // from the same effect. Wait for that initialization boundary before firing
   // the synthetic event; dispatching immediately after `load` can race Preact's
   // effect flush in fast Chromium runs.
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('elixirdrop:installSessionCount'))).toBe('3')
+  await expect.poll(sessionCount).toBe('3')
   await makeInstallable()
 
   await expect(page.locator('.ed-installbar')).toBeVisible()

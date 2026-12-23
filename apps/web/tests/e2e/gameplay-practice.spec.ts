@@ -3,6 +3,8 @@ import {
   allowBlockedAssets,
   cardsData,
   expect,
+  expectPracticeHold,
+  freezeClock,
   test,
   testApiBaseUrl,
   useSignedOutState,
@@ -367,8 +369,10 @@ test('practice offers voluntary idle help without revealing the answer', { tag: 
 
 test('practice keeps the learning hold and advances under reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.clock.install()
   await page.goto('/#/practice')
   await waitForKeypad(page)
+  await freezeClock(page)
 
   const image = page.locator('.pcard__img')
   const name = await image.getAttribute('alt')
@@ -377,8 +381,8 @@ test('practice keeps the learning hold and advances under reduced motion', async
 
   await page.getByRole('button', { name: `${card!.elixir} elixir`, exact: true }).click()
   await expect(page.locator('.pcard__answer-cost')).toHaveText(String(card!.elixir))
-  await page.waitForTimeout(250)
-  await expect(page.locator('.pcard__answer-cost')).toBeVisible()
+  await expectPracticeHold(page, card!.name)
+  await page.clock.resume()
   await expect(image).not.toHaveAttribute('alt', card!.name)
 })
 
