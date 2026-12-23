@@ -1,5 +1,9 @@
 import { TRADE_LADDER, TRADE_ROUNDS } from '@elixir-drop/contracts'
-import { cardsById, cardsData, expect, test, waitForKeypad } from './fixtures'
+import { cardsById, cardsData, expect, expectPracticeHold, freezeClock, test, waitForKeypad } from './fixtures'
+
+// The beats these tests check are 230 to 720ms long, and a busy machine can
+// lose more than that between two assertions. Each test that reads one stops the
+// page's clock once play is live and moves time on itself.
 
 test('survival progressively tops up its card-art look-ahead', async ({ page }) => {
   const requestedCards = new Set<string>()
@@ -13,7 +17,7 @@ test('survival progressively tops up its card-art look-ahead', async ({ page }) 
   const cardPath = (index: number) => `/cards/${cardsData.cards[index]!.id}.png`
   // Fourteen images gate startup. The first progressive top-up is requested
   // during the countdown, while the rest of the 175-card deck stays untouched.
-  await expect.poll(() => requestedCards.has(cardPath(14))).toBe(true)
+  await expect.poll(() => requestedCards.has(cardPath(14)), { timeout: 12_000 }).toBe(true)
   expect(requestedCards.has(cardPath(15))).toBe(false)
   expect(requestedCards.has(cardPath(cardsData.cards.length - 1))).toBe(false)
 
@@ -28,8 +32,10 @@ test('survival progressively tops up its card-art look-ahead', async ({ page }) 
 })
 
 test('survival flashes the same every-10 counter as Rain', async ({ page }, testInfo) => {
+  await page.clock.install()
   await page.goto('/#/survival')
   await waitForKeypad(page)
+  await freezeClock(page)
 
   const cardImage = page.locator('.pcard__img')
   for (let cleared = 0; cleared < 10; cleared += 1) {
@@ -37,7 +43,12 @@ test('survival flashes the same every-10 counter as Rain', async ({ page }, test
     const card = cardsData.cards.find((candidate) => candidate.name === name)
     expect(card, `unknown survival card "${name}"`).toBeTruthy()
     await page.getByRole('button', { name: `${card!.elixir} elixir`, exact: true }).click()
-    if (cleared < 9) await expect(cardImage).not.toHaveAttribute('alt', name!)
+    await expect(page.locator('.ed-game__metric')).toContainText(String(cleared + 1))
+    if (cleared < 9) {
+      // Past the 230ms correct beat, which deals the next card.
+      await page.clock.fastForward(300)
+      await expect(cardImage).not.toHaveAttribute('alt', name!)
+    }
   }
 
   await expect(page.locator('.game-milestone__num')).toHaveText('10')
@@ -45,6 +56,7 @@ test('survival flashes the same every-10 counter as Rain', async ({ page }, test
     body: await page.screenshot({ fullPage: false }),
     contentType: 'image/png'
   })
+  await page.clock.fastForward(500)
   await expect(page.locator('.game-milestone')).toHaveCount(0)
 })
 
@@ -57,30 +69,12 @@ test(
     // ceiling on a shared CI host; every individual interaction still uses the
     // normal five-second assertion limit.
     test.setTimeout(45_000)
+    await page.clock.install()
     await page.goto('/#/practice')
     await waitForKeypad(page)
+    await freezeClock(page)
 
     const cardImage = page.locator('.pcard__img')
-    await page.evaluate(() => {
-      const testWindow = window as unknown as { __practiceReinforcementMs?: number }
-      let reveal: Element | null = null
-      let shownAt = 0
-      const observer = new MutationObserver(() => {
-        if (!reveal) {
-          const current = document.querySelector('.pcard__answer-cost')
-          if (current) {
-            reveal = current
-            shownAt = performance.now()
-          }
-          return
-        }
-        if (!reveal.isConnected) {
-          testWindow.__practiceReinforcementMs = performance.now() - shownAt
-          observer.disconnect()
-        }
-      })
-      observer.observe(document.body, { childList: true, subtree: true })
-    })
     const answerLiveCard = async () => {
       const name = await cardImage.getAttribute('alt')
       const card = cardsData.cards.find((candidate) => candidate.name === name)
@@ -129,17 +123,10 @@ test(
       body: await page.screenshot({ fullPage: false }),
       contentType: 'image/png'
     })
-    // Measure the element's real in-page lifetime instead of asking the test
-    // runner to schedule an assertion inside a 300ms window. A contended runner
-    // may resume late, but the browser's mutation timestamps remain exact.
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as unknown as { __practiceReinforcementMs?: number }).__practiceReinforcementMs ?? 0
-        )
-      )
-      .toBeGreaterThanOrEqual(275)
-    // The hand swaps only after that attached exit completes.
+    // The value holds for 300ms of the page's own time, then leaves with the
+    // hand, which swaps only after that attached exit completes.
+    await expectPracticeHold(page, first.name)
+    await page.clock.resume()
     await expect(cardImage).not.toHaveAttribute('alt', first.name)
     await expect(reinforcement).toHaveCount(0)
 
@@ -214,14 +201,19 @@ test('active play states use low chrome and keep controls visible', async ({ pag
 })
 
 test('rain flashes the running total every 10 clears', async ({ page }) => {
+  await page.clock.install()
   await page.goto('/#/rain')
   await waitForKeypad(page)
+  await freezeClock(page)
 
   // Clear the lit card by reading its name off the tile and tapping that cost.
   // Rain is endless and the deck wraps, so this drives a real 10-clear streak.
   for (let cleared = 0; cleared < 10; cleared += 1) {
     const lit = page.locator('.ed-rain__tile--lit').first()
-    await expect(lit).toBeVisible({ timeout: 12_000 })
+    await expect(async () => {
+      await page.clock.fastForward(100)
+      expect(await lit.count()).toBe(1)
+    }).toPass({ intervals: [20], timeout: 12_000 })
     const name = await lit.locator('.ed-rain__tile-name').textContent()
     const card = cardsData.cards.find((candidate) => candidate.name === name)
     expect(card, `unknown rain card "${name}"`).toBeTruthy()
@@ -231,14 +223,18 @@ test('rain flashes the running total every 10 clears', async ({ page }) => {
 
   // The milestone flash appears with the running total, then clears itself.
   await expect(page.locator('.game-milestone__num')).toHaveText('10')
-  await expect(page.locator('.game-milestone')).toHaveCount(0, { timeout: 4_000 })
+  await page.clock.fastForward(500)
+  await expect(page.locator('.game-milestone')).toHaveCount(0)
 })
 
 test('trade auto-advances the ten-exchange ladder with one cost hint per wrong guess', async ({ page }) => {
+  await page.clock.install()
   await page.goto('/#/trade')
   const teams = page.locator('.ed-xboard')
   await expect(teams).toBeVisible({ timeout: 12_000 })
   await expect(page.locator('.ed-xpad')).toBeVisible()
+  await expect(page.locator('.ed-xpad button').first()).toBeEnabled({ timeout: 12_000 })
+  await freezeClock(page)
 
   const readSideIds = async (selector: string) =>
     page
@@ -322,15 +318,11 @@ test('trade auto-advances the ten-exchange ladder with one cost hint per wrong g
       const wrong = answers.find((value) => value !== answer)
       expect(wrong).toBeDefined()
       await expect(page.locator('.ed-xcard__cost')).toHaveCount(0)
-      // The cue flips back to "Try again" after the wrong-beat, so arm an
-      // in-page watcher before the click: it polls inside the browser and
-      // cannot miss the window if the test worker is momentarily busy.
-      const costRevealed = page.waitForFunction(() =>
-        document.querySelector('[data-testid="trade-hint"]')?.textContent?.includes('Cost revealed')
-      )
       await page.getByRole('button', { name: format(wrong!) }).click()
-      await costRevealed
+      await expect(page.getByTestId('trade-hint')).toContainText('Cost revealed')
       await expect(page.locator('.ed-xcard__cost')).toHaveCount(1)
+      // Past the wrong-answer beat, which hands the pad back.
+      await page.clock.fastForward(800)
     }
 
     await expect(page.getByRole('button', { name: format(answer) })).toBeEnabled()
@@ -343,12 +335,8 @@ test('trade auto-advances the ten-exchange ladder with one cost hint per wrong g
     }
     await expect(page.getByRole('button', { name: 'Next trade' })).toHaveCount(0)
 
-    if (trade < TRADE_ROUNDS) {
-      await page.waitForFunction(
-        (expected) => document.querySelector('.ed-trade__board')?.getAttribute('data-trade-index') === String(expected),
-        trade + 1
-      )
-    }
+    // Past the solved beat, which deals the next exchange or ends the ladder.
+    await page.clock.fastForward(400)
   }
 
   // The Trade summary is now the shared summary card.

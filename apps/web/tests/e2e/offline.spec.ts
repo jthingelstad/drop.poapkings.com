@@ -4,6 +4,8 @@ import {
   cardsData,
   completeSurge,
   expect,
+  expectPracticeHold,
+  freezeClock,
   test,
   testApiRoute,
   waitForKeypad
@@ -124,7 +126,8 @@ test('an API-only outage allows local play while navigator remains online', { ta
   })
 
   await expect(page.locator('.ed-game__offline')).toContainText('Offline · not saved', { timeout: 12_000 })
-  await expect(page.locator('.pip-keypad')).toBeVisible()
+  // The offline mark is up through the countdown; the keypad comes after it.
+  await waitForKeypad(page)
   expect(await page.evaluate(() => navigator.onLine)).toBe(true)
   expect(apiRequests).toBeGreaterThan(0)
   // A still-pending Home read may establish the outage before navigation;
@@ -144,25 +147,28 @@ test('Practice is actually playable with player services unreachable', { tag: '@
     Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
   })
 
+  await page.clock.install()
   await page.goto('/#/practice')
 
   // Not the reconnect gate.
   await expect(page.locator('.account-screen')).toHaveCount(0)
   // A real dealt hand, from the bundled catalog.
   await expect(page.locator('.ed-game')).toBeVisible({ timeout: 12_000 })
-  await expect(page.locator('.pip-keypad')).toBeVisible()
+  await waitForKeypad(page)
   await expect(page.locator('.ed-game__progress')).toHaveText('0 practiced')
 
   // And the complete learning beat plays with no server involved: answer from
-  // the bundled card data, hold the solved value, then advance locally.
+  // the bundled card data, hold the solved value, then advance locally. The
+  // value is up for only 300ms, so check it on a stopped clock.
+  await freezeClock(page)
   const name = await page.locator('.pcard__img').getAttribute('alt')
   const card = cardsData.cards.find((candidate) => candidate.name === name)
   expect(card).toBeTruthy()
   await page.getByRole('button', { name: `${card!.elixir} elixir`, exact: true }).click()
   await expect(page.locator('.ed-game__progress')).toHaveText('1 practiced')
   await expect(page.locator('.pcard__answer-cost')).toHaveText(String(card!.elixir))
-  await page.waitForTimeout(250)
-  await expect(page.locator('.pcard__answer-cost')).toBeVisible()
+  await expectPracticeHold(page, card!.name)
+  await page.clock.resume()
   await expect(page.locator('.pcard__img')).not.toHaveAttribute('alt', card!.name)
 })
 

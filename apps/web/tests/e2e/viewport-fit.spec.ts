@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { cardsData, expect, test, waitForKeypad } from './fixtures'
+import { cardsData, expect, freezeClock, test, waitForKeypad } from './fixtures'
 
 async function exchangeCardLabelsClear(page: Page): Promise<boolean> {
   return page.locator('.ed-xcard--revealed').evaluateAll((cards) => {
@@ -40,12 +40,17 @@ test.describe('mobile timed-mode controls', () => {
     const keypad = page.getByRole('group', { name: 'Elixir cost keypad' })
     await expect(keypad).toBeVisible({ timeout: 12_000 })
 
-    const controlsFit = await keypad.evaluate((element) =>
-      [...element.querySelectorAll('button')].every(
-        (button) => button.getBoundingClientRect().bottom <= window.innerHeight + 1
-      )
-    )
-    expect(controlsFit).toBe(true)
+    const layout = await keypad.evaluate((element) => {
+      const bottom = (target: Element | null) => Math.round(target?.getBoundingClientRect().bottom ?? -1)
+      return {
+        lowestKey: Math.max(...[...element.querySelectorAll('button')].map(bottom)),
+        viewport: window.innerHeight,
+        card: bottom(document.querySelector('.pcard')),
+        game: bottom(document.querySelector('.ed-game'))
+      }
+    })
+    // Name the numbers: this failed once in Firefox (2026-12-22) saying only "false".
+    expect(layout.lowestKey, JSON.stringify(layout)).toBeLessThanOrEqual(layout.viewport + 1)
   })
 
   test('locks vertical browser gestures during active play', { tag: '@deploy' }, async ({ page }, testInfo) => {
@@ -352,14 +357,18 @@ test.describe('low-height desktop timed controls', () => {
     await page.goto('/#/higher-lower')
     const cards = page.locator('.ed-duel__card')
     await expect(cards.first()).toBeEnabled({ timeout: 12_000 })
-    await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 200))
+    await freezeClock(page)
     for (let miss = 0; miss < 3; miss += 1) {
       const names = await cards.locator('.pcard__img').evaluateAll((imgs) => imgs.map((img) => img.getAttribute('alt')))
       const costs = names.map((name) => cardsData.cards.find((card) => card.name === name)?.elixir ?? 0)
       await cards.nth(costs[0]! < costs[1]! ? 0 : 1).click()
       await expect(page.locator('.ed-duel__card--wrong')).toBeVisible()
       // Past the 1400ms reveal beat, which deals the next pair (or ends it).
-      await page.clock.runFor(1_600)
+      await page.clock.fastForward(1_600)
+      if (miss < 2) {
+        await expect(page.locator('.ed-duel__card--wrong')).toHaveCount(0)
+        await expect(cards.first()).toBeEnabled()
+      }
     }
 
     const replay = page.getByRole('button', { name: 'Play again' })

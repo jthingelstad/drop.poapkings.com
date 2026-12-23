@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { cardsData, expect, test } from './fixtures'
+import { cardsData, expect, freezeClock, test } from './fixtures'
 
 // Higher/Lower drives a real response clock (5s on the opening pair, then the
 // same continuously tightening hyperbolic curve as Survival). Racing that clock
@@ -29,7 +29,7 @@ async function openFrozenBoard(page: Page) {
   await page.goto('/#/higher-lower')
   await expect(page.locator('.ed-duel')).toBeVisible({ timeout: 12_000 })
   await expect(page.locator('.ed-duel__card').first()).toBeEnabled({ timeout: 12_000 })
-  await page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 200))
+  await freezeClock(page)
 }
 
 // Index (0 = top, 1 = bottom) of the higher-cost card in the live pair, read
@@ -111,7 +111,8 @@ test('higher/lower: a miss costs a life and the run keeps counting', { tag: '@de
 test('higher/lower stacks both choices vertically on every shell', async ({ page, isMobile }) => {
   await page.goto('/#/higher-lower')
   const choices = page.locator('.ed-duel__card')
-  await expect(choices).toHaveCount(2)
+  // The board follows the signed start and the countdown, as in every other mode.
+  await expect(choices).toHaveCount(2, { timeout: 12_000 })
   await expect(choices.first()).toBeVisible()
 
   const bounds = await choices.evaluateAll((elements) =>

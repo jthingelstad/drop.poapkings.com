@@ -900,6 +900,39 @@ export async function waitForKeypad(page: Page) {
   return keypad
 }
 
+// Stop the page's clock where it is, so a short-lived element stays on screen
+// until the test moves time on with `page.clock`. Needs `page.clock.install()`
+// before the first goto.
+//
+// The time read from the page can already be past when pauseAt lands, and
+// Playwright rejects a pause in the past. It stops the clock before rejecting,
+// though, so the second read is of a stopped clock and cannot lose that race.
+//
+// Only timers stop. Card motion runs on the browser's own animation clock, so
+// call `page.clock.resume()` before waiting for anything that follows an
+// animation, such as Practice's next hand.
+export async function freezeClock(page: Page): Promise<void> {
+  const pause = async () => page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1)
+  try {
+    await pause()
+  } catch (error) {
+    if (!String(error).includes('Cannot fast-forward to the past')) throw error
+    await pause()
+  }
+}
+
+// On a frozen page just after a correct Practice answer: run to the end of the
+// 300ms hold and prove the hand has not left. The second jump lets an early exit
+// start, and the real pause lets it finish, so a shortened hold shows up here as
+// a missing value. Nothing can change during the pause when the hold is right.
+export async function expectPracticeHold(page: Page, name: string): Promise<void> {
+  await page.clock.fastForward(250)
+  await page.clock.fastForward(40)
+  await page.waitForTimeout(500)
+  await expect(page.locator('.pcard__answer-cost')).toBeVisible({ timeout: 1_000 })
+  await expect(page.locator('.pcard__img')).toHaveAttribute('alt', name, { timeout: 1_000 })
+}
+
 export async function completeSurge(page: Page) {
   await waitForKeypad(page)
 
