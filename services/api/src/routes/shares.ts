@@ -1,6 +1,7 @@
 import { HttpError } from "../errors.js";
 import { json } from "../http.js";
 import { hmac } from "../referee-evidence.js";
+import { isExcludedFromBoards } from "../referee-status.js";
 import {
   isShareToken,
   mintShareToken,
@@ -99,6 +100,14 @@ export async function getShare(context: RouteContext, token: string) {
         : {}),
     });
   }
+
+  // A run removed after a Fair Play review is gone from its old link too, as
+  // it is from the published page. Nobody is credited for opening it.
+  const decision = (await repository.refereeDecisions([share.runId])).get(
+    share.runId,
+  );
+  if (isExcludedFromBoards(decision))
+    throw new HttpError(404, "That link is not valid.", "not_found");
 
   const lookup = await repository.getPublicPlayer(share.playerId);
 

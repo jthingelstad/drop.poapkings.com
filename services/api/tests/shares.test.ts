@@ -966,6 +966,7 @@ describe("GET /shares/{token}", () => {
       },
     });
     repository.creditShareOpen.mockResolvedValue(true);
+    repository.refereeDecisions.mockResolvedValue(new Map());
   });
   it("returns only what the public profile already shows, and credits the open", async () => {
     const response = await call(
@@ -981,6 +982,26 @@ describe("GET /shares/{token}", () => {
     expect(JSON.stringify(body)).not.toContain("player-sub");
     expect(body.owner).toBeUndefined();
     expect(repository.addHeraldOpens).toHaveBeenCalledWith("player-sub", 1);
+  });
+  it("closes the link of a run removed after a Fair Play review, and credits nobody", async () => {
+    repository.refereeDecisions.mockResolvedValue(
+      new Map([
+        [
+          "run-1",
+          {
+            runId: "run-1",
+            decidedBy: "fair-play-referee",
+            visibility: "hidden",
+            disposition: "review",
+          },
+        ],
+      ]),
+    );
+    const response = await call(event("GET", "/shares/AB2CD3"));
+    expect(response.statusCode).toBe(404);
+    expect(response.body).not.toContain("17412");
+    expect(repository.creditShareOpen).not.toHaveBeenCalled();
+    expect(repository.addHeraldOpens).not.toHaveBeenCalled();
   });
   it("resolves an invitation without granting Herald credit or fingerprinting the visitor", async () => {
     repository.getShare.mockResolvedValue({
