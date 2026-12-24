@@ -696,7 +696,6 @@ function keepLocalDays(
 export interface ExcludedBadgeRun {
   runId: string;
   completedAt: string;
-  xp: number;
   correctCards: number[];
 }
 
@@ -738,16 +737,13 @@ export function reconcileBadgeCounters(
       if (stat) stat.correct = Math.max(0, stat.correct - 1);
     }
   }
-  const excludedXp = excludedRuns.reduce(
-    (total, run) => total + Math.max(0, run.xp),
-    0,
-  );
   const counters = recomputeCounters(
     eligibleRuns,
     adjustedCardStats,
     {
       totalGames: Math.max(0, profile.totalGames - excludedRuns.length),
-      xp: Math.max(0, profile.xp - excludedXp),
+      // XP is never clawed back, so Arena Climber follows the arena shown.
+      xp: profile.xp,
       ...(profile.playerTag ? { playerTag: profile.playerTag } : {}),
       heraldOpens: profile.heraldOpens ?? 0,
       recruiterCount: profile.recruiterCount ?? 0,

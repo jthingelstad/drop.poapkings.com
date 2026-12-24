@@ -1240,12 +1240,11 @@ describe("recomputeCounters", () => {
       stored,
       runs,
       { "27000000": { correct: 25 } },
-      { totalGames: 2, xp: 30 },
+      { totalGames: 2, xp: 500 },
       [
         {
           runId: "excluded-run",
           completedAt: excludedAt,
-          xp: 15,
           correctCards: [27000000],
         },
       ],
@@ -1260,6 +1259,8 @@ describe("recomputeCounters", () => {
       runsAtRung: [1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
     });
     expect(stateOf(reconciled, "surge-runner").value).toBe(1);
+    // XP stays after an exclusion, so the badge matches the arena shown.
+    expect(stateOf(reconciled, "arena-climber").value).toBe(arenaForXp(500));
     expect(stateOf(reconciled, "drop-regular").value).toBe(1);
     expect(stateOf(reconciled, "tower-watch").rungIndex).toBe(-1);
     expect(stateOf(reconciled, "full-cup").rungIndex).toBe(-1);
