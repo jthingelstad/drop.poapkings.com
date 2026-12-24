@@ -38,6 +38,14 @@ export function sha256(value: string): string {
 }
 // The HTTP server resolves proxy trust once. Domain routes never parse public
 // forwarding headers or share request identity through module state.
+// The key a browser holds for its own sign-ins (web: lib/account.ts). Only
+// its hash is stored.
+export function starterHashOf(value: unknown): string | undefined {
+  return typeof value === "string" && value.length >= 32 && value.length <= 128
+    ? sha256(value)
+    : undefined;
+}
+
 export function clientIp(request: HttpRequest): string {
   return request.sourceIp;
 }

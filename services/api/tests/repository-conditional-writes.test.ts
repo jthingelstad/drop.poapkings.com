@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import {
+  DeleteCommand,
+  TransactWriteCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
 
 const send = vi.hoisted(() => vi.fn());
 
@@ -848,14 +852,58 @@ describe("repository conditional writes", () => {
 
   it("hands an expired poll session back as nothing", async () => {
     send.mockResolvedValueOnce({
-      Item: {
+      Attributes: {
+        starterHash: "starter",
         session: { token: "session-token", expiresAt: "2026-07-18" },
         expiresAt: 1_700_000,
       },
     });
 
     await expect(
-      new Repository("test-table").takePollSession("poll-id", 1_800_000),
+      new Repository("test-table").takePollSession(
+        "poll-id",
+        "starter",
+        1_800_000,
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it("takes a poll session by deleting it, for its starting browser only", async () => {
+    const session = { token: "session-token", expiresAt: "2026-07-18" };
+    send.mockResolvedValueOnce({
+      Attributes: { starterHash: "starter", session, expiresAt: 1_900_000 },
+    });
+
+    await expect(
+      new Repository("test-table").takePollSession(
+        "poll-id",
+        "starter",
+        1_800_000,
+      ),
+    ).resolves.toEqual({ session });
+    const command = send.mock.calls[0]?.[0];
+    expect(command).toBeInstanceOf(DeleteCommand);
+    expect(command.input).toMatchObject({
+      Key: { pk: "POLL#poll-id", sk: "POLL" },
+      ConditionExpression: "starterHash = :starter",
+      ExpressionAttributeValues: { ":starter": "starter" },
+      ReturnValues: "ALL_OLD",
+    });
+  });
+
+  it("hands nothing to a browser the poll session does not belong to, or once it is taken", async () => {
+    send.mockRejectedValueOnce(
+      Object.assign(new Error("no"), {
+        name: "ConditionalCheckFailedException",
+      }),
+    );
+
+    await expect(
+      new Repository("test-table").takePollSession(
+        "poll-id",
+        "someone-else",
+        1_800_000,
+      ),
     ).resolves.toBeUndefined();
   });
 

@@ -1,7 +1,13 @@
 import { useSignal } from '@preact/signals'
 import { useEffect } from 'preact/hooks'
 import { pollLogin } from '../lib/api'
-import { applyPolledSession, beginElixirLogin, clearPendingElixirLogin, pendingElixirLogin } from '../lib/account'
+import {
+  applyPolledSession,
+  beginElixirLogin,
+  clearPendingElixirLogin,
+  loginBrowserKey,
+  pendingElixirLogin
+} from '../lib/account'
 import { authReturnPathFromRoute } from '../lib/game-routes'
 import { navigate, route, routeQuery } from '../lib/router'
 
@@ -26,6 +32,8 @@ const ELIXIR_ERRORS: Record<string, string> = {
   elixir_unavailable: 'Elixir did not answer. Try again in a minute.'
 }
 
+const ELSEWHERE_MESSAGE = 'That sign-in finished in a different browser. To sign in here, start again here.'
+
 export default function Login() {
   const returnTo = authReturnPathFromRoute(route.value)
   const elixirStatus = useSignal<'idle' | 'starting' | 'waiting'>('idle')
@@ -45,12 +53,21 @@ export default function Login() {
     const tick = async () => {
       if (stopped || Date.now() > deadline) return
       try {
-        const result = await pollLogin(pending.pollId, controller.signal)
+        const result = await pollLogin(pending.pollId, loginBrowserKey(), controller.signal)
         if (result.ready) {
           stopped = true
           clearPendingElixirLogin()
           await applyPolledSession(result.session)
           navigate(pending.returnTo || '/profile?scope=account')
+          return
+        }
+        if (result.elsewhere) {
+          // The sign-in finished in a different browser, which is signed in
+          // there. Nothing comes back to this one.
+          stopped = true
+          clearPendingElixirLogin()
+          elixirStatus.value = 'idle'
+          elixirError.value = ELSEWHERE_MESSAGE
           return
         }
       } catch {

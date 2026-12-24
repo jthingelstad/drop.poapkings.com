@@ -15,24 +15,32 @@ import {
   type RouteContext,
   sessionFor,
   sha256,
+  starterHashOf,
 } from "./context.js";
 
-// POST /auth/poll — pick up a session handed over by a redeem in another
-// browser context (an Elixir sign-in that finished outside the tab that
-// started it).
+// POST /auth/poll — pick up a session handed over by a redeem in another tab
+// of the same browser (an Elixir sign-in that finished outside the tab that
+// started it). The session goes once, and only to the browser that started
+// the sign-in: a poll without that browser's key finds nothing.
 export async function pollSession({ request, repository }: RouteContext) {
   const body = bodyOf(request);
   if (typeof body.pollId !== "string" || body.pollId.length < 16)
     throw new HttpError(400, "A poll id is required.");
+  const starterHash = starterHashOf(body.browser);
   await Promise.all([
     repository.useRateLimit("poll-id", sha256(body.pollId), 120, 60 * 30),
     repository.useRateLimit("poll-ip", clientIpHash(request), 600, 60 * 30),
   ]);
-  const session = await repository.takePollSession(
+  if (!starterHash) return json(200, { ready: false });
+  const slot = await repository.takePollSession(
     body.pollId,
+    starterHash,
     Math.floor(Date.now() / 1_000),
   );
-  return json(200, session ? { ready: true, session } : { ready: false });
+  if (slot?.session) return json(200, { ready: true, session: slot.session });
+  // The sign-in finished in a browser that is not this one: nothing is
+  // handed over, and the waiting tab is told so it can stop waiting.
+  return json(200, slot ? { ready: false, elsewhere: true } : { ready: false });
 }
 
 // POST /auth/redeem — burn the credential the Elixir callback minted, ensure
@@ -59,7 +67,7 @@ export async function redeemMagicLink({
       "This login link is invalid, expired, or already used.",
       "invalid_magic_link",
     );
-  const { email, pollId, recruiterSub } = magicLink;
+  const { email, pollId, starterHash, recruiterSub } = magicLink;
   const sub = magicLink.sub ?? emailSubject(email);
   const login = await repository.ensureProfile(sub, email);
   // A sign-in with Elixir for an account that did not exist until this
@@ -119,14 +127,17 @@ export async function redeemMagicLink({
   }
   await repository.consumeMagicLink(tokenHash, nowSeconds);
   const session = issueSession(sub, config.sessionSecret, nowSeconds);
-  // Hand the session to a client waiting on this request's poll id (e.g. the
-  // installed PWA, when the link opened in a different browser). Best-effort:
-  // a write hiccup must not fail a login whose link is already spent.
-  if (pollId) {
+  // Hand the session to the tab waiting on this sign-in's poll id, but only
+  // when this browser is the one that started the sign-in (it presents the
+  // key whose hash the start recorded). Any other browser is signed in here
+  // and the waiting tab gets no session. Best-effort: a write hiccup must not
+  // fail a login whose link is already spent.
+  if (pollId && starterHash) {
+    const sameBrowser = starterHashOf(body.browser) === starterHash;
     try {
       await repository.savePollSession(
         pollId,
-        session,
+        sameBrowser ? { starterHash, session } : { starterHash },
         nowSeconds + MAGIC_LINK_SECONDS,
       );
     } catch (error) {

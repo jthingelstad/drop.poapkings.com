@@ -132,6 +132,9 @@ interface MagicItem {
   // storage is isolated from the browser that finished the sign-in can
   // still pick up its session.
   pollId?: string;
+  // The hash of the key the starting browser holds. The session is handed
+  // to the poll id only when the browser that finishes presents that key.
+  starterHash?: string;
   // Owner of the last valid attributed share a brand-new account arrived
   // through. Internal subjects never leave the API boundary.
   recruiterSub?: string;
@@ -174,6 +177,7 @@ interface ElixirLoginItem {
   verifier: string;
   returnTo?: string;
   pollId?: string;
+  starterHash?: string;
   // Set when the browser that started the flow already held a Drop session:
   // the outcome is a LINK to that account, whatever email Elixir names.
   linkSub?: string;
@@ -803,39 +807,55 @@ export class Repository {
     }
   }
 
-  // Cross-context login handoff. When a sign-in is redeemed (possibly in a
-  // different browser than the one that started it — e.g. an installed PWA
-  // whose Elixir sign-in finished in Safari), the redeem writes the new
-  // session here keyed by the flow's secret poll id; the waiting client polls
-  // for it. TTL'd like the credential itself.
+  // Login handoff between tabs of one browser. A sign-in can finish in a
+  // different tab or window than the one that started it; the redeem writes
+  // the new session here, keyed by the flow's secret poll id, and the waiting
+  // tab polls for it. The slot belongs to the browser that started the flow
+  // (`starterHash`, the hash of a key only that browser holds) and is taken
+  // once. A sign-in that finished in some other browser leaves a slot with
+  // no session, so the waiting tab can stop waiting. TTL'd like the
+  // credential itself.
   async savePollSession(
     pollId: string,
-    session: SessionEnvelope,
+    slot: { starterHash: string; session?: SessionEnvelope },
     expiresAt: number,
   ): Promise<void> {
     await client.send(
       new PutCommand({
         TableName: this.tableName,
-        Item: { pk: `POLL#${pollId}`, sk: "POLL", session, expiresAt },
+        Item: { pk: `POLL#${pollId}`, sk: "POLL", ...slot, expiresAt },
       }),
     );
   }
 
+  // Read-and-delete, and only for the browser the slot belongs to: one
+  // collector gets the session, and every other ask finds nothing.
   async takePollSession(
     pollId: string,
+    starterHash: string,
     nowSeconds: number,
-  ): Promise<SessionEnvelope | undefined> {
-    const result = await client.send(
-      new GetCommand({
-        TableName: this.tableName,
-        Key: { pk: `POLL#${pollId}`, sk: "POLL" },
-        ConsistentRead: true,
-      }),
-    );
-    const item = result.Item as
-      { session?: SessionEnvelope; expiresAt?: number } | undefined;
-    if (!item?.session || (item.expiresAt ?? 0) < nowSeconds) return undefined;
-    return item.session;
+  ): Promise<{ session?: SessionEnvelope } | undefined> {
+    let item: { session?: SessionEnvelope; expiresAt?: number } | undefined;
+    try {
+      const result = await client.send(
+        new DeleteCommand({
+          TableName: this.tableName,
+          Key: { pk: `POLL#${pollId}`, sk: "POLL" },
+          ConditionExpression: "starterHash = :starter",
+          ExpressionAttributeValues: { ":starter": starterHash },
+          ReturnValues: "ALL_OLD",
+        }),
+      );
+      item = result.Attributes as typeof item;
+    } catch (error) {
+      if (
+        (error as { name?: string }).name !== "ConditionalCheckFailedException"
+      )
+        throw error;
+      return undefined;
+    }
+    if (!item || (item.expiresAt ?? 0) < nowSeconds) return undefined;
+    return item.session ? { session: item.session } : {};
   }
 
   // Sign in with Elixir: the pending flow, keyed by OAuth state.
@@ -845,6 +865,7 @@ export class Repository {
       verifier: string;
       returnTo?: string;
       pollId?: string;
+      starterHash?: string;
       linkSub?: string;
       recruiterSub?: string;
       expiresAt: number;
@@ -880,6 +901,7 @@ export class Repository {
       verifier: item.verifier,
       returnTo: item.returnTo,
       pollId: item.pollId,
+      starterHash: item.starterHash,
       linkSub: item.linkSub,
       recruiterSub: item.recruiterSub,
       expiresAt: item.expiresAt,
@@ -895,6 +917,7 @@ export class Repository {
       email: string;
       expiresAt: number;
       pollId?: string;
+      starterHash?: string;
       recruiterSub?: string;
     },
   ): Promise<void> {
@@ -909,6 +932,7 @@ export class Repository {
           expiresAt: link.expiresAt,
           source: "elixir",
           ...(link.pollId ? { pollId: link.pollId } : {}),
+          ...(link.starterHash ? { starterHash: link.starterHash } : {}),
           ...(link.recruiterSub ? { recruiterSub: link.recruiterSub } : {}),
         } satisfies MagicItem,
       }),
@@ -1230,6 +1254,7 @@ export class Repository {
     email: string;
     sub?: string;
     pollId?: string;
+    starterHash?: string;
     recruiterSub?: string;
     source?: "elixir";
   }> {
@@ -1252,6 +1277,7 @@ export class Repository {
       email: item.email,
       ...(item.sub ? { sub: item.sub } : {}),
       pollId: item.pollId,
+      starterHash: item.starterHash,
       recruiterSub: item.recruiterSub,
       ...(item.source ? { source: item.source } : {}),
     };

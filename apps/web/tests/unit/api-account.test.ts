@@ -205,16 +205,25 @@ describe('api.ts request helpers', () => {
     expect(JSON.parse(init.body as string)).toEqual({ token: 'magic-token' })
   })
 
-  it('pollLogin returns the not-ready and ready shapes', async () => {
-    stubFetch(json({ ready: false }))
+  it('pollLogin names this browser and returns the not-ready, elsewhere and ready shapes', async () => {
+    const fetchMock = stubFetch(json({ ready: false }))
     const { pollLogin } = await import('../../src/lib/api')
-    await expect(pollLogin('poll-1')).resolves.toEqual({ ready: false })
+    await expect(pollLogin('poll-1', 'browser-key')).resolves.toEqual({ ready: false })
+    expect(JSON.parse(endpointCall(fetchMock).init.body as string)).toEqual({
+      pollId: 'poll-1',
+      browser: 'browser-key'
+    })
+
+    vi.resetModules()
+    stubFetch(json({ ready: false, elsewhere: true }))
+    const { pollLogin: pollElsewhere } = await import('../../src/lib/api')
+    await expect(pollElsewhere('poll-1', 'browser-key')).resolves.toEqual({ ready: false, elsewhere: true })
 
     vi.resetModules()
     const session = { token: 's2', expiresAt: FUTURE() }
     stubFetch(json({ ready: true, session }))
     const { pollLogin: pollAgain } = await import('../../src/lib/api')
-    await expect(pollAgain('poll-1')).resolves.toEqual({ ready: true, session })
+    await expect(pollAgain('poll-1', 'browser-key')).resolves.toEqual({ ready: true, session })
   })
 
   it('refreshLogin sends the bearer token to /auth/refresh', async () => {
@@ -869,7 +878,11 @@ describe('sign in with Elixir helpers', () => {
     await account.beginElixirLogin('/surge')
     expect(assign).toHaveBeenCalledWith('https://elixir.test/oauth/authorize?state=s1')
     const start = calls.find((c) => c.url.endsWith('/auth/elixir/start'))!
-    expect(JSON.parse(start.init?.body as string)).toEqual({ returnTo: '/surge' })
+    // The start names this browser by a key it makes once and keeps.
+    const browser = localStorage.getItem(account.LOGIN_BROWSER_KEY)
+    expect(browser).toMatch(/^[0-9a-f]{64}$/)
+    expect(JSON.parse(start.init?.body as string)).toEqual({ returnTo: '/surge', browser })
+    expect(account.loginBrowserKey()).toBe(browser)
     const pending = account.pendingElixirLogin()
     expect(pending).toMatchObject({ pollId: 'poll-123456789012345678', returnTo: '/surge', mode: 'sign-in' })
     account.clearPendingElixirLogin()
@@ -892,11 +905,11 @@ describe('sign in with Elixir helpers', () => {
     referral.rememberRecruiter('AB2CD3')
     const account = await import('../../src/lib/account')
     await account.beginElixirLogin(undefined)
-    expect(bodies[0]).toEqual({ recruiterToken: 'AB2CD3' })
+    expect(bodies[0]).toMatchObject({ recruiterToken: 'AB2CD3' })
     // Cancelled at Elixir, or a callback error: the attribution survives.
     expect(referral.recruiterAttribution()).toEqual({ token: 'AB2CD3' })
     await account.beginElixirLogin(undefined)
-    expect(bodies[1]).toEqual({ recruiterToken: 'AB2CD3' })
+    expect(bodies[1]).toMatchObject({ recruiterToken: 'AB2CD3' })
   })
 
   it('a stale pending flow is ignored', async () => {

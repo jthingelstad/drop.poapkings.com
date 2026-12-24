@@ -56,6 +56,7 @@ import {
   type RouteContext,
   sessionFor,
   sha256,
+  starterHashOf,
 } from "./context.js";
 import { isPublishedRunReference } from "./published-shares.js";
 import { isPublishedBadgeReference } from "./published-badges.js";
@@ -171,11 +172,15 @@ export async function startElixirLogin(
   const state = randomState();
   const { verifier, challenge } = pkcePair();
   const pollId = randomBytes(24).toString("base64url");
+  // The starting browser's own key (hashed): the finished sign-in is handed
+  // to the poll id only in that browser. Without one, nothing is handed over.
+  const starterHash = starterHashOf(body.browser);
   const nowSeconds = Math.floor(Date.now() / 1000);
   await repository.saveElixirLogin(state, {
     verifier,
     returnTo,
     pollId,
+    ...(starterHash ? { starterHash } : {}),
     linkSub: session?.sub,
     ...(recruiterSub ? { recruiterSub } : {}),
     expiresAt: nowSeconds + LOGIN_SECONDS,
@@ -316,6 +321,7 @@ export async function elixirCallback(
     email: target?.email ?? email,
     expiresAt: credentialExpiresAt,
     pollId: login.pollId,
+    ...(login.starterHash ? { starterHash: login.starterHash } : {}),
     ...(recruiterSub ? { recruiterSub } : {}),
   });
   // Land on Account's Elixir section only when there is something to say
