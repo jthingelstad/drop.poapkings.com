@@ -784,7 +784,8 @@ profile link. Already-issued `#/s/<token>` and badge invitations remain
 compatible.
 
 **Compatibility and deletion.** Already-issued `#/r/<token>` links and their
-`GET /shares/{token}` resolver remain readable. New run links store a
+`GET /shares/{token}` resolver remain readable, and close with a 404 when a later
+Fair Play exclusion removes the run, as its page does. New run links store a
 `PLAYER#{sub}` pointer to the `SHARE#RUN#{playerId}#{runId}` partition. Account
 deletion follows those pointers, removes every visitor marker and snapshot, and
 deletes `run-images/{playerId}/` from S3. Badge snapshots use parallel canonical,
