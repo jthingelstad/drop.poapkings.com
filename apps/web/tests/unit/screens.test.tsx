@@ -201,6 +201,54 @@ describe('Login', () => {
     expect(sessionStorage.getItem(ELIXIR_LOGIN_KEY)).toBeNull()
   })
 
+  it('lets a person who backed out of Elixir start again, and never outruns the poll limit', async () => {
+    vi.useFakeTimers()
+    route.value = '/login'
+    sessionStorage.setItem(
+      ELIXIR_LOGIN_KEY,
+      JSON.stringify({ pollId: 'poll-9', returnTo: '', mode: 'sign-in', startedAt: Date.now() })
+    )
+    vi.mocked(pollLogin).mockClear()
+    vi.mocked(pollLogin).mockResolvedValue({ ready: false } as never)
+    vi.mocked(beginElixirLogin).mockClear()
+    vi.mocked(beginElixirLogin).mockResolvedValue(undefined)
+
+    const host = await mount(<Login />)
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('Waiting for Elixir')
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(16 * 60_000)
+    })
+    // The API answers 120 polls per sign-in; past its life nothing waits.
+    expect(vi.mocked(pollLogin).mock.calls.length).toBeLessThan(120)
+    expect(host.querySelector('[role="status"]')).toBeNull()
+    expect(sessionStorage.getItem(ELIXIR_LOGIN_KEY)).toBeNull()
+
+    // Restored by Back with a sign-in in flight: waiting, and pressable.
+    sessionStorage.setItem(
+      ELIXIR_LOGIN_KEY,
+      JSON.stringify({ pollId: 'poll-10', returnTo: '', mode: 'sign-in', startedAt: Date.now() })
+    )
+    const button = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Sign in with Elixir')!
+    await act(async () => {
+      button.click()
+    })
+    expect(button.disabled).toBe(true)
+    await act(async () => {
+      window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }))
+    })
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('Waiting for Elixir')
+    expect(button.disabled).toBe(false)
+    await act(async () => {
+      button.click()
+    })
+    expect(beginElixirLogin).toHaveBeenCalledTimes(2)
+    const polls = vi.mocked(pollLogin).mock.calls.length
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(vi.mocked(pollLogin).mock.calls.length).toBe(polls)
+  })
+
   it('stops waiting when the sign-in finished in a different browser, and signs nobody in here', async () => {
     vi.useFakeTimers()
     route.value = '/login'
