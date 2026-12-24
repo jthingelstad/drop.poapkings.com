@@ -1445,6 +1445,12 @@ Resources:
               - EventType: viewer-request
                 FunctionARN: !GetAtt WebRequestFunction.FunctionARN
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            # AWS managed SecurityHeadersPolicy: HSTS, nosniff, framing and
+            # referrer headers at the edge. Not the CORS-and-security policy
+            # the default behavior uses: that one adds
+            # Access-Control-Allow-Origin: *, and the API answers CORS from
+            # its own allow-list. The same holds for /share/* and /api/*.
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
             ViewerProtocolPolicy: redirect-to-https
           - PathPattern: /share/*
             TargetOriginId: api
@@ -1465,6 +1471,7 @@ Resources:
               - EventType: viewer-request
                 FunctionARN: !GetAtt WebRequestFunction.FunctionARN
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
             ViewerProtocolPolicy: redirect-to-https
           - PathPattern: /api/*
             TargetOriginId: api
@@ -1485,6 +1492,7 @@ Resources:
               - EventType: viewer-request
                 FunctionARN: !GetAtt WebRequestFunction.FunctionARN
             OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03
             ViewerProtocolPolicy: redirect-to-https
         Comment: Elixir Drop website and same-origin API
         DefaultCacheBehavior:

@@ -248,8 +248,10 @@ as the API, refresh queue and worker, and retained season-repair channel. The
 default static behavior uses AWS's managed combined CORS and security-headers
 policy (chosen when Drop's retired Buttondown archive loaded the app font), so
 every static response receives HSTS, content-type, framing, and referrer
-protections; `/api/*`, `/share/*`, and `/share-assets/*` keep the API's own
-response and cache policy.
+protections. `/api/*`, `/share/*`, and `/share-assets/*` keep the API's own
+cache policy and CORS answers, and take AWS's managed security-headers policy
+(no CORS headers), which adds the same four protections without replacing a
+header the API sets itself, apart from `X-Content-Type-Options: nosniff`.
 
 The distribution uses the account's shared AWS WAF web ACL (`edge`, owned by
 projects-sysadmin's `edge-waf` stack) through
