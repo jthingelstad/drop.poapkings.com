@@ -314,7 +314,7 @@ async function seasonPlacements(
 // returns an empty ladder set rather than 500-ing a profile load. A missing
 // excluded-run evidence item fails closed because subtracting only part of the
 // retained card contribution would publish badges we cannot justify, except
-// once the item's own 180-day retention has passed: its score, games and XP
+// once the item's own 180-day retention has passed: its score and game count
 // are still removed, and only its card answers stay counted.
 async function settleBadgeXpOnRead(
   repository: Repository,
@@ -432,10 +432,6 @@ export async function badgeSummary(
           {
             runId: run.runId,
             completedAt: run.completedAt,
-            // Canonical profile XP is never clawed back. This value only
-            // keeps Arena Climber's referee-derived badge projection aligned
-            // with the exact XP originally attached to the excluded run.
-            xp: run.xp ?? 0,
             correctCards: item
               ? cardResultsFromTranscript(item.challenge, item.transcript)
                   .filter((result) => result.correct)

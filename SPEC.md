@@ -639,7 +639,8 @@ decision appends a player-scoped badge invalidation marker and increments an
 atomic revision under `REFEREE#`. The next owner or public profile read rebuilds history-backed counters without final
 excluded runs, subtracts their exact retained card outcomes, removes
 run-timestamped forward-only achievements, and preserves canonical runs, XP,
-learning history, and evidence. A later audited restoration invalidates the bag
+learning history, and evidence. Arena Climber follows the player's real XP, so
+an excluded run's XP still counts toward it. A later audited restoration invalidates the bag
 again and restores the run's contributions, including archived forward-only
 badge facts. The ladder table and the 28 arena XP thresholds both live in
 `packages/contracts` because the browser and the Lambda cannot import each other.
