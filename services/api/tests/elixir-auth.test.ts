@@ -655,6 +655,7 @@ describe("sign in with Elixir", () => {
     expect(String(r1.headers?.location)).toBe(
       "https://drop.test/#/login?elixir=not_a_person",
     );
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
     const r2 = await elixirCallback(
       {
         request: event("GET", "/auth/elixir/callback", {
@@ -668,6 +669,12 @@ describe("sign in with Elixir", () => {
     expect(String(r2.headers?.location)).toBe(
       "https://drop.test/#/login?elixir=login_expired",
     );
+    // The redirect's code is the only trace of a failed sign-in.
+    expect(warned).toHaveBeenCalledWith(
+      "Elixir sign-in failed",
+      expect.objectContaining({ code: "login_expired" }),
+    );
+    warned.mockRestore();
     const noEmail = fakeElixir({ userinfoStatus: 404 });
     const two = await start(repo, noEmail);
     const r3 = await elixirCallback(
