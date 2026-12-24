@@ -4,6 +4,7 @@ import type { HttpRequest, HttpResponse } from "../src/http.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { signToken } from "../src/signing.js";
 import { emailSubject } from "../src/validation.js";
+import { sha256 } from "../src/routes/context.js";
 const repository = vi.hoisted(() => ({
   attachRecruiter: vi.fn(),
   bindElixirAccount: vi.fn(),
@@ -456,22 +457,26 @@ describe("Clash Royale refresh scheduling", () => {
     );
     warn.mockRestore();
   });
-  it("hands the new session to a waiting poll id (cross-context/PWA login)", async () => {
+  it("hands the new session to the poll id of the browser that started the sign-in", async () => {
+    const browser = "k".repeat(64);
+    const starterHash = sha256(browser);
     repository.peekMagicLink.mockResolvedValue({
       email: profile.email,
       pollId: "poll-abc",
+      starterHash,
       source: "elixir",
     });
     repository.consumeMagicLink.mockResolvedValue(profile.email);
     repository.ensureProfile.mockResolvedValue({ profile, created: false });
     const response = await invoke("POST", "/auth/redeem", {
       token: "a".repeat(32),
+      browser,
     });
     expect(response.statusCode).toBe(200);
     const session = JSON.parse(response.body ?? "{}").session;
     expect(repository.savePollSession).toHaveBeenCalledWith(
       "poll-abc",
-      session,
+      { starterHash, session },
       expect.any(Number),
     );
   });

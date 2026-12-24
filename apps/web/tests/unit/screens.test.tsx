@@ -178,7 +178,7 @@ describe('Login', () => {
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('already signs in to a different Drop account')
   })
 
-  it('picks up a sign-in finished in another browsing context and lands where it was going', async () => {
+  it('picks up a sign-in finished in another tab of this browser and lands where it was going', async () => {
     vi.useFakeTimers()
     route.value = '/login'
     const session = { token: 'sess-1', expiresAt: laterExpiry() }
@@ -194,10 +194,33 @@ describe('Login', () => {
       await vi.advanceTimersByTimeAsync(1_600)
     })
 
-    expect(pollLogin).toHaveBeenCalledWith('poll-9', expect.any(AbortSignal))
+    // The poll names this browser by its own key.
+    expect(pollLogin).toHaveBeenCalledWith('poll-9', expect.stringMatching(/^[0-9a-f]{64}$/), expect.any(AbortSignal))
     expect(applyPolledSession).toHaveBeenCalledWith(session)
     expect(navigate).toHaveBeenCalledWith('/surge')
     expect(sessionStorage.getItem(ELIXIR_LOGIN_KEY)).toBeNull()
+  })
+
+  it('stops waiting when the sign-in finished in a different browser, and signs nobody in here', async () => {
+    vi.useFakeTimers()
+    route.value = '/login'
+    sessionStorage.setItem(
+      ELIXIR_LOGIN_KEY,
+      JSON.stringify({ pollId: 'poll-9', returnTo: '/surge', mode: 'sign-in', startedAt: Date.now() })
+    )
+    vi.mocked(pollLogin).mockResolvedValue({ ready: false, elsewhere: true } as never)
+
+    const host = await mount(<Login />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1_600)
+    })
+
+    expect(applyPolledSession).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(ELIXIR_LOGIN_KEY)).toBeNull()
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('finished in a different browser')
+    const button = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Sign in with Elixir')!
+    expect(button.disabled).toBe(false)
   })
 })
 

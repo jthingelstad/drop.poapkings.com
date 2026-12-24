@@ -262,17 +262,22 @@ export async function apiRequest<T>(
   return validateResponse(schema, payload, path)
 }
 
-export function redeemLogin(token: string) {
-  return apiRequest('/auth/redeem', sessionResponseSchema, { method: 'POST', body: JSON.stringify({ token }) })
+// `browser` is this browser's own sign-in key (lib/account.ts): the API hands
+// a finished sign-in to a waiting tab only inside the browser that started it.
+export function redeemLogin(token: string, browser?: string) {
+  return apiRequest('/auth/redeem', sessionResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify({ token, ...(browser ? { browser } : {}) })
+  })
 }
 
-// Poll for a session handed off by a magic link redeemed in another browser
-// context (e.g. the emailed link opened Safari while the player waits in the
-// installed PWA). Returns { ready: false } until the link is opened.
-export function pollLogin(pollId: string, signal?: AbortSignal) {
+// Poll for a session handed off by a sign-in that finished in another tab of
+// this browser. Returns { ready: false } until then; `elsewhere` says the
+// sign-in finished in a different browser, so nothing will arrive here.
+export function pollLogin(pollId: string, browser: string | undefined, signal?: AbortSignal) {
   return apiRequest('/auth/poll', loginPollResponseSchema, {
     method: 'POST',
-    body: JSON.stringify({ pollId }),
+    body: JSON.stringify({ pollId, ...(browser ? { browser } : {}) }),
     signal
   })
 }
@@ -344,13 +349,15 @@ export function startElixirLogin(
     | { playerId: string; runId: string }
     | { playerId: string; badgeSlug: string; rungIndex: number }
     | { playerId: string; profile: true }
-    | { dropPlayerTag: string; invite: true }
+    | { dropPlayerTag: string; invite: true },
+  browser?: string
 ) {
   return apiRequest('/auth/elixir/start', elixirStartResponseSchema, {
     method: 'POST',
     sessionToken,
     body: JSON.stringify({
       returnTo,
+      ...(browser ? { browser } : {}),
       ...(!recruiter ? {} : 'token' in recruiter ? { recruiterToken: recruiter.token } : { recruiterShare: recruiter })
     })
   })

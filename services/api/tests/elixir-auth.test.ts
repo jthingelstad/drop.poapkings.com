@@ -14,7 +14,7 @@ import type { ElixirBindOutcome } from "../src/repository.js";
 import type { ElixirIdentity } from "../src/elixir-identity.js";
 import type { ElixirLink, PlayerProfile } from "../src/types.js";
 import type { RouteContext } from "../src/routes/context.js";
-import { issueSession } from "../src/routes/context.js";
+import { issueSession, sha256 } from "../src/routes/context.js";
 import { accountTagsFor } from "../src/account-tags.js";
 import { publicProfile } from "../src/public-profile.js";
 import { emailSubject } from "../src/validation.js";
@@ -265,6 +265,7 @@ function fakeRepository(profiles: Record<string, PlayerProfile> = {}) {
         email: string;
         expiresAt: number;
         pollId?: string;
+        starterHash?: string;
         recruiterSub?: string;
       },
     ) {
@@ -401,6 +402,35 @@ describe("sign in with Elixir", () => {
     expect(u.searchParams.get("code_challenge_method")).toBe("S256");
     expect(pollId.length).toBeGreaterThan(20);
     expect(mode).toBe("sign-in");
+  });
+  it("the starting browser's key rides the sign-in as a hash, and a start without one carries none", async () => {
+    const browser = "k".repeat(64);
+    const finish = async (extraBody: Record<string, unknown>) => {
+      const repo = fakeRepository();
+      const fake = fakeElixir({ players: [KING] });
+      const { state } = await start(
+        repo,
+        fake,
+        undefined,
+        undefined,
+        extraBody,
+      );
+      await elixirCallback(
+        {
+          request: event("GET", "/auth/elixir/callback", {
+            query: { code: "eac_1", state, iss: "https://elixir.test" },
+          }),
+          config,
+          repository: repo as never,
+        },
+        fake.client,
+      );
+      return repo.magic[0] as { starterHash?: string };
+    };
+    const kept = await finish({ browser });
+    expect(kept.starterHash).toBe(sha256(browser));
+    expect((await finish({})).starterHash).toBeUndefined();
+    expect((await finish({ browser: "short" })).starterHash).toBeUndefined();
   });
   it("callback for a new person: the proven address becomes the account, one player is chosen silently, and the browser lands on the redemption route", async () => {
     const repo = fakeRepository();

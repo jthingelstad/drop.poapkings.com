@@ -520,6 +520,9 @@ elixirdrop:updates:v1               -> lib/updates.ts     localStorage   last va
 elixirdrop:elixirLogin:v1           -> lib/account.ts     sessionStorage a sign-in with Elixir in
                                        flight: { pollId, returnTo, mode, startedAt };
                                        15-minute life; cleared by redemption
+elixirdrop:loginBrowser:v1          -> lib/account.ts     localStorage   this browser's own sign-in
+                                       key: a random value made once; the API keeps only
+                                       its hash with a sign-in this browser starts
 ```
 
 (The `elixirdrop:playerTagNudge` key was retired with the PlayerTagNudge modal in
@@ -1390,8 +1393,13 @@ principal, and lists the account's players), reads userinfo, writes the
 connection and pointer (a Drop-saved tag that is not on the Elixir account
 stays as it is, unverified; it is never added to Elixir, 2026-11-12), mints a **proven sign-in link** (`MAGIC#` with
 `source: "elixir"` and the resolved `sub`) and 303s to `/#/auth?token=…&via=elixir`,
-which redeems on arrival. The existing `/auth/poll` handoff covers an installed
-PWA whose chain finished in another browsing context. A browser that started
+which redeems on arrival. The `/auth/poll` handoff covers a sign-in that
+finished in another tab of the browser that started it: the start records the
+hash of that browser's own key, the redemption hands the session to the poll id
+only when the finishing browser presents the same key, and the poll gives it
+out once, to that browser. A sign-in that finishes in a different browser signs
+that browser in and hands nothing over; the waiting tab is told to start again
+(2026-12-24). A browser that started
 the flow while signed in is **linking**: the outcome attaches to that account
 whatever email Elixir names, and the proven link is minted for that account.
 Linking refuses an Elixir account already bound to another Drop account

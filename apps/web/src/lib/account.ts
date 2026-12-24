@@ -127,13 +127,13 @@ async function hydrateSession(newSession: StoredSession): Promise<Player> {
 }
 
 export async function redeemAccount(token: string): Promise<Player> {
-  const response = await redeemLogin(token)
+  const response = await redeemLogin(token, loginBrowserKey())
   return hydrateSession(response.session)
 }
 
-// Adopt a session handed back by the cross-context login poll (see
-// lib/api.pollLogin): the Elixir sign-in finished in another browsing context
-// and the server relayed the session to this waiting client.
+// Adopt a session handed back by the login poll (see lib/api.pollLogin): the
+// Elixir sign-in finished in another tab of this browser and the server
+// relayed the session to this waiting one.
 export async function applyPolledSession(newSession: StoredSession): Promise<Player> {
   return hydrateSession(newSession)
 }
@@ -155,11 +155,37 @@ export async function updateAccount(updates: { lastOpenedUpdates?: string }): Pr
 // pending flow is remembered per tab so the return can pick up its poll id.
 export const ELIXIR_LOGIN_KEY = 'elixirdrop:elixirLogin:v1'
 
+// This browser's own sign-in key: a random value made once and kept in local
+// storage, so every tab of the browser holds it and no other browser does.
+// The API keeps only its hash with a sign-in this browser starts, and hands
+// the finished sign-in to a waiting tab only when the browser that finishes
+// presents the same key. Without storage there is no key and no handoff; the
+// tab that finishes the sign-in is still signed in.
+export const LOGIN_BROWSER_KEY = 'elixirdrop:loginBrowser:v1'
+
+export function loginBrowserKey(): string | undefined {
+  try {
+    const kept = localStorage.getItem(LOGIN_BROWSER_KEY)
+    if (kept && kept.length >= 32 && kept.length <= 128) return kept
+    const bytes = crypto.getRandomValues(new Uint8Array(32))
+    const made = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
+    localStorage.setItem(LOGIN_BROWSER_KEY, made)
+    return made
+  } catch {
+    return undefined
+  }
+}
+
 export async function beginElixirLogin(returnTo: string | undefined): Promise<void> {
   // The attribution rides with every signed-out start and is forgotten only
   // once a sign-in completes (hydrateSession): a cancelled or failed trip to
   // Elixir must not lose it for the retry.
-  const response = await startElixirLogin(returnTo, session?.token, session ? undefined : recruiterAttribution())
+  const response = await startElixirLogin(
+    returnTo,
+    session?.token,
+    session ? undefined : recruiterAttribution(),
+    loginBrowserKey()
+  )
   try {
     sessionStorage.setItem(
       ELIXIR_LOGIN_KEY,

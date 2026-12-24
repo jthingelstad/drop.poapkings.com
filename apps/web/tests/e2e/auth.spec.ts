@@ -117,8 +117,11 @@ test('signing in with Elixir from the login screen returns the player to the req
   // One way in: no email field, no code field.
   await expect(page.locator('.account-card input')).toHaveCount(0)
   await page.getByRole('button', { name: 'Sign in with Elixir', exact: true }).click()
-  await expect.poll(() => startBody).toEqual({ returnTo: '/surge' })
-  await expect.poll(() => redeemBody).toEqual({ token: 'abcdefghijklmnopqrstuvwxyz123456' })
+  // The start and the redemption name this browser by the same kept key.
+  await expect.poll(() => startBody).toEqual({ returnTo: '/surge', browser: expect.stringMatching(/^[0-9a-f]{64}$/) })
+  await expect
+    .poll(() => redeemBody)
+    .toEqual({ token: 'abcdefghijklmnopqrstuvwxyz123456', browser: (startBody as { browser: string }).browser })
   await expect(page).toHaveURL(/#\/surge$/)
   // The requested game opens and auto-starts.
   await waitForKeypad(page)
@@ -171,7 +174,7 @@ test('the old player deep link survives sign-in and lands on Account', { tag: '@
   // Under the full mobile matrix the tap can settle before the routed request
   // handler records its body. Assert the request outcome, not that scheduling
   // happens synchronously with Playwright's click promise.
-  await expect.poll(() => startBody).toEqual({ returnTo: '/profile?scope=account' })
+  await expect.poll(() => startBody).toMatchObject({ returnTo: '/profile?scope=account' })
 
   // There is no player to choose any more (2026-11-14): the old link opens
   // Account, where the Elixir block says where the name and picture come from.

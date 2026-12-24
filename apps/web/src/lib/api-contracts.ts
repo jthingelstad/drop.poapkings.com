@@ -177,7 +177,7 @@ export const elixirStartResponseSchema = z.object({
   mode: z.enum(['sign-in', 'link'])
 })
 export const loginPollResponseSchema = z.union([
-  z.object({ ready: z.literal(false) }),
+  z.object({ ready: z.literal(false), elsewhere: z.boolean().optional() }),
   z.object({ ready: z.literal(true), session: sessionSchema })
 ])
 
