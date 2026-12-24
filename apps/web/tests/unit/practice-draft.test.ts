@@ -88,6 +88,26 @@ describe('Practice draft journal', () => {
     expect(loadPracticeDraft(playerId)).toMatchObject({ run: { runId: 'player-run' }, answers: [{ cardId: 26000000 }] })
   })
 
+  it("moves an older guest draft to its own place, out of a player's reach", () => {
+    const answers = Array.from({ length: 25 }, () => ({
+      cardId: 26000000,
+      guess: 3,
+      responseMs: 812,
+      assisted: false,
+      correct: true
+    }))
+    savePracticeDraft(beginPracticeDraft(run('guest-run'), null), { answers, reviewQueue: [], recovered: 0 })
+    // As the release before this one stored it.
+    const guestKey = 'elixirdrop:practiceDraft:v2:guest'
+    localStorage.setItem('elixirdrop:practiceDraft:v2', localStorage.getItem(guestKey)!)
+    localStorage.removeItem(guestKey)
+
+    expect(loadPracticeDraft(null)?.answers).toHaveLength(25)
+    beginPracticeDraft(run('player-run'), playerId)
+    expect(loadPracticeDraft(null)?.answers).toHaveLength(25)
+    expect(loadPracticeDraft(playerId)?.run.runId).toBe('player-run')
+  })
+
   it('fails closed on a transcript card outside the signed pool', () => {
     const draft = beginPracticeDraft(run(), playerId)
     savePracticeDraft(draft, {

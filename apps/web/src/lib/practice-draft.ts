@@ -263,12 +263,16 @@ function loadLegacy(playerId: string | null, now: number): PracticeDraft | null 
 
 export function loadPracticeDraft(playerId: string | null, now = Date.now()): PracticeDraft | null {
   try {
-    // A guest draft written before guests had their own place is under the
-    // shared key. validRun still refuses one that belongs to a player.
-    const current =
-      loadCurrent(draftKey(playerId), playerId, now) ??
-      (playerId === null ? loadCurrent(PRACTICE_DRAFT_KEY, playerId, now) : null)
+    const current = loadCurrent(draftKey(playerId), playerId, now)
     if (current) return current
+    // A guest draft written before guests had their own place is under the
+    // player's key. Move it, so a player's next session cannot clear the
+    // answer chunks it still points to.
+    const shared = playerId === null ? loadCurrent(PRACTICE_DRAFT_KEY, null, now) : null
+    if (shared) {
+      if (write(shared)) localStorage.removeItem(PRACTICE_DRAFT_KEY)
+      return shared
+    }
     const legacy = loadLegacy(playerId, now)
     if (!legacy) return null
     if (write(legacy)) localStorage.removeItem(LEGACY_PRACTICE_DRAFT_KEY)
