@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { HttpRequest } from "../http.js";
 import { accountTagsFor } from "../account-tags.js";
+import { clientNetwork } from "../client-network.js";
 import type { Config } from "../config.js";
 import { enqueueRefresh } from "../refresh-jobs.js";
 import { publicCrProfile } from "../cr-profile.js";
@@ -49,8 +50,10 @@ export function starterHashOf(value: unknown): string | undefined {
 export function clientIp(request: HttpRequest): string {
   return request.sourceIp;
 }
+// What a rate limit counts by: the network, so a home that holds a whole IPv6
+// /64 cannot take the limit again from each of its addresses.
 export function clientIpHash(request: HttpRequest): string {
-  return sha256(clientIp(request));
+  return sha256(clientNetwork(clientIp(request)));
 }
 export function bodyOf(request: HttpRequest): Record<string, unknown> {
   if (!request.body) return {};

@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { clientNetwork } from "./client-network.js";
 import { SCORING_RULES_VERSION } from "./scoring.js";
 import type {
   Correlation,
@@ -36,10 +37,7 @@ function normalizeIp(ip: string): string {
 // IPv4 -> zero the last octet (a.b.c.0, a /24); IPv6 -> first four hextets then
 // "::" (a /64). Falls back to the whole value for anything unrecognized.
 function ipSubnetPrefix(normalized: string): string {
-  if (normalized.includes(":")) {
-    const hextets = normalized.split(":").filter((part) => part.length > 0);
-    return `${hextets.slice(0, 4).join(":")}::`;
-  }
+  if (normalized.includes(":")) return clientNetwork(normalized);
   const octets = normalized.split(".");
   if (octets.length === 4) return `${octets[0]}.${octets[1]}.${octets[2]}.0`;
   return normalized;
