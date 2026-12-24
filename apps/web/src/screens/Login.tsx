@@ -1,5 +1,5 @@
 import { useSignal } from '@preact/signals'
-import { useEffect } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 import { pollLogin } from '../lib/api'
 import {
   applyPolledSession,
@@ -34,26 +34,49 @@ const ELIXIR_ERRORS: Record<string, string> = {
 
 const ELSEWHERE_MESSAGE = 'That sign-in finished in a different browser. To sign in here, start again here.'
 
+// A sign-in in flight lives 15 minutes, and the API answers 120 polls for one
+// in its window: quick while the person is likely on Elixir's page, then slow.
+const PENDING_LIFE_MS = 15 * 60_000
+const pollDelay = (elapsedMs: number) => (elapsedMs < 120_000 ? 2_500 : 12_500)
+
 export default function Login() {
   const returnTo = authReturnPathFromRoute(route.value)
   const elixirStatus = useSignal<'idle' | 'starting' | 'waiting'>('idle')
   const elixirError = useSignal(ELIXIR_ERRORS[new URLSearchParams(routeQuery(route.value)).get('elixir') ?? ''] ?? '')
 
+  const stopWaiting = useRef<() => void>(() => {})
+
   // Back on this screen with an Elixir sign-in in flight: the consent may
   // have finished in another browsing context (an installed PWA on iOS opens
-  // the chain in an in-app view), so poll for the session it handed off.
-  useEffect(() => {
+  // the chain in an in-app view), so poll for the session it handed off. The
+  // person may as well have backed out, so the button stays theirs to press.
+  function waitForPending() {
+    stopWaiting.current()
+    elixirStatus.value = 'idle'
     const pending = pendingElixirLogin()
     if (!pending || elixirError.value) return
     elixirStatus.value = 'waiting'
     const controller = new AbortController()
-    const deadline = pending.startedAt + 15 * 60_000
+    const deadline = pending.startedAt + PENDING_LIFE_MS
     let timer = 0
     let stopped = false
+    const stop = () => {
+      stopped = true
+      controller.abort()
+      window.clearTimeout(timer)
+    }
     const tick = async () => {
-      if (stopped || Date.now() > deadline) return
+      if (stopped) return
+      if (Date.now() > deadline) {
+        stop()
+        clearPendingElixirLogin()
+        elixirStatus.value = 'idle'
+        return
+      }
       try {
         const result = await pollLogin(pending.pollId, loginBrowserKey(), controller.signal)
+        // Started over or gone while this answer was on its way.
+        if (stopped) return
         if (result.ready) {
           stopped = true
           clearPendingElixirLogin()
@@ -73,18 +96,29 @@ export default function Login() {
       } catch {
         // transient — keep polling
       }
-      if (!stopped) timer = window.setTimeout(() => void tick(), 2500)
+      if (!stopped) timer = window.setTimeout(() => void tick(), pollDelay(Date.now() - pending.startedAt))
     }
     timer = window.setTimeout(() => void tick(), 1500)
+    stopWaiting.current = stop
+  }
+
+  useEffect(() => {
+    waitForPending()
+    // Back from Elixir can restore this page as it was left, "Opening
+    // Elixir…" and all, without mounting it again.
+    const restored = (event: PageTransitionEvent) => {
+      if (event.persisted) waitForPending()
+    }
+    window.addEventListener('pageshow', restored)
     return () => {
-      stopped = true
-      controller.abort()
-      window.clearTimeout(timer)
+      window.removeEventListener('pageshow', restored)
+      stopWaiting.current()
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps -- mount-only poll for a sign-in already in flight
 
   async function signInWithElixir() {
     if (elixirStatus.value === 'starting') return
+    stopWaiting.current()
     elixirStatus.value = 'starting'
     elixirError.value = ''
     try {
@@ -112,15 +146,16 @@ export default function Login() {
           <button
             type="button"
             class="btn btn--gold account-elixir__btn"
-            disabled={elixirStatus.value !== 'idle'}
+            disabled={elixirStatus.value === 'starting'}
             onClick={() => void signInWithElixir()}
           >
-            {elixirStatus.value === 'waiting'
-              ? 'Waiting for Elixir…'
-              : elixirStatus.value === 'starting'
-                ? 'Opening Elixir…'
-                : 'Sign in with Elixir'}
+            {elixirStatus.value === 'starting' ? 'Opening Elixir…' : 'Sign in with Elixir'}
           </button>
+          {elixirStatus.value === 'waiting' && (
+            <div class="account-message" role="status">
+              Waiting for Elixir… Didn’t finish? Start again.
+            </div>
+          )}
           {elixirError.value && (
             <div class="account-message account-message--error" role="alert">
               {elixirError.value}
