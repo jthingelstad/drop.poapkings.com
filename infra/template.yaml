@@ -562,7 +562,9 @@ Resources:
         Statement:
           - Effect: Allow
             Principal:
-              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+              # The managed host's user, the only caller (as the Control
+              # Room role below); not every identity in the account.
+              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:user/elixir-drop
             Action: sts:AssumeRole
       Policies:
         - PolicyName: elixir-drop-referee-bounded

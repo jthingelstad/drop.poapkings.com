@@ -581,6 +581,12 @@ void describe("deployment parameters", () => {
     )?.[0];
     assert.ok(refereeRole);
     assert.match(refereeRole, /PolicyName: elixir-drop-referee-bounded/);
+    // Only the managed host's user may take the role, never the whole account.
+    assert.match(
+      refereeRole,
+      /Principal:\s+(?:#[^\n]*\s+)*AWS: !Sub arn:\$\{AWS::Partition\}:iam::\$\{AWS::AccountId\}:user\/elixir-drop\s+Action: sts:AssumeRole/,
+    );
+    assert.doesNotMatch(refereeRole, /:root/);
     assert.match(
       refereeRole,
       /- Effect: Allow\s+Action:\s+- dynamodb:PutItem\s+- dynamodb:TransactWriteItems\s+- dynamodb:UpdateItem\s+Resource: !GetAtt DataTable\.Arn\s+Condition:\s+ForAllValues:StringLike:\s+dynamodb:LeadingKeys:\s+- REFEREE#\*/,
