@@ -9,6 +9,7 @@ import {
   reconcileBadgeCounters,
 } from "../badges.js";
 import { publicCrProfile } from "../cr-profile.js";
+import { EVIDENCE_TTL_SECONDS } from "../referee-evidence.js";
 import { HttpError } from "../errors.js";
 import { hasFirstDropBadge } from "../first-drop.js";
 import { isGameMode } from "../games.js";
@@ -312,7 +313,9 @@ async function seasonPlacements(
 // Best-effort, like every other side lookup on this route: a badge failure
 // returns an empty ladder set rather than 500-ing a profile load. A missing
 // excluded-run evidence item fails closed because subtracting only part of the
-// retained card contribution would publish badges we cannot justify.
+// retained card contribution would publish badges we cannot justify, except
+// once the item's own 180-day retention has passed: its score, games and XP
+// are still removed, and only its card answers stay counted.
 async function settleBadgeXpOnRead(
   repository: Repository,
   sub: string,
@@ -395,11 +398,21 @@ export async function badgeSummary(
       sub,
       excludedRunIds,
     );
-    if (evidence.length !== excludedRunIds.length)
-      throw new Error("Excluded run evidence is unavailable for badge repair");
     const evidenceByRun = new Map(
       evidence.map((item) => [item.runId, item] as const),
     );
+    // DynamoDB deletes evidence at its TTL, for good. Past that, waiting on it
+    // would leave the wall empty forever, so the run is removed without it.
+    const retainedSince = Date.parse(at) - EVIDENCE_TTL_SECONDS * 1000;
+    if (
+      excluded.some(
+        (run) =>
+          run.runId &&
+          !evidenceByRun.has(run.runId) &&
+          Date.parse(run.completedAt) > retainedSince,
+      )
+    )
+      throw new Error("Excluded run evidence is unavailable for badge repair");
     const counters = reconcileBadgeCounters(
       stored,
       currentRuns,

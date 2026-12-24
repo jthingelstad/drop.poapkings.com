@@ -375,4 +375,65 @@ describe("GET /players/:id", () => {
       },
     );
   });
+  // Evidence is swept 180 days after the run. The wall used to come back empty
+  // from then on for anyone with an excluded run.
+  it.each([
+    ["swept at its retention", 181, true],
+    ["missing inside its retention", 10, false],
+  ])(
+    "excluded-run evidence %s (%i days old) rebuilds the wall: %s",
+    async (_name, daysAgo, rebuilds) => {
+      const day = 24 * 60 * 60 * 1000;
+      const excludedAt = new Date(Date.now() - daysAgo * day).toISOString();
+      repository.badgeDecisionRevision.mockResolvedValue(2);
+      repository.getBadges.mockResolvedValue(undefined);
+      repository.getCardStats.mockResolvedValue({});
+      repository.listAllRuns.mockResolvedValue([
+        {
+          runId: "visible-run",
+          mode: "surge",
+          score: 20000,
+          completedAt: new Date(Date.now() - 5 * day).toISOString(),
+          answerCount: 15,
+        },
+        {
+          runId: "excluded-run",
+          mode: "surge",
+          score: 7000,
+          completedAt: excludedAt,
+          answerCount: 15,
+        },
+      ]);
+      repository.refereeDecisions.mockImplementation(
+        async (runIds?: string[]) =>
+          new Map(
+            runIds?.includes("excluded-run")
+              ? [
+                  [
+                    "excluded-run",
+                    {
+                      runId: "excluded-run",
+                      decidedBy: "fair-play-referee",
+                      disposition: "review",
+                      visibility: "hidden",
+                      decidedAt: excludedAt,
+                    },
+                  ],
+                ]
+              : [],
+          ),
+      );
+      repository.refereeEvidenceForRuns.mockResolvedValue([]);
+      const result = await dispatch(playerEvent("player-2"));
+      if (!result || typeof result === "string") throw new Error("no result");
+      const { badges } = JSON.parse(result.body ?? "{}").badges;
+      if (!rebuilds) {
+        expect(badges).toEqual([]);
+        return;
+      }
+      expect(badges).toContainEqual(
+        expect.objectContaining({ slug: "clockbreaker", value: 20 }),
+      );
+    },
+  );
 });
