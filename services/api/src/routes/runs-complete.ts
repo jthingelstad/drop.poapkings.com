@@ -262,6 +262,7 @@ async function recordSignedInRun(
       ? automaticReviewSignals.join(",")
       : undefined;
   if (!integrity.eligible && run.ranked === false) {
+    await clearPracticeRecovery(repository, run);
     throw new HttpError(
       400,
       "This game could not be verified and was not recorded.",
@@ -306,19 +307,7 @@ async function recordSignedInRun(
     completionXp,
     tiebreaks,
   );
-  if (run.mode === "practice") {
-    try {
-      await repository.clearPracticeCheckpoint(run.owner, run.runId);
-    } catch (error) {
-      // The run is already authoritative. Removing the active recovery pointer
-      // is cleanup only; immutable chunks have the run TTL and cannot award
-      // progress on their own.
-      console.warn("Practice checkpoint cleanup failed", {
-        runId: run.runId,
-        error: error instanceof Error ? error.name : "unknown",
-      });
-    }
-  }
+  await clearPracticeRecovery(repository, run);
   const baseXp =
     result.xpAward ?? (typeof completionXp === "number" ? completionXp : 0);
   const xpAwards: XpAward[] = baseXp ? [runXpAward(run.mode, baseXp)] : [];
@@ -712,6 +701,23 @@ function modeTiebreaks(
       return undefined;
   }
 }
+// A settled Practice run, recorded or refused for good, is not offered for
+// recovery again. Cleanup only: the immutable chunks have the run TTL and
+// cannot award progress on their own, so a failure here changes no answer.
+async function clearPracticeRecovery(
+  repository: Repository,
+  run: RunItem,
+): Promise<void> {
+  if (run.mode !== "practice") return;
+  try {
+    await repository.clearPracticeCheckpoint(run.owner, run.runId);
+  } catch (error) {
+    console.warn("Practice checkpoint cleanup failed", {
+      runId: run.runId,
+      error: error instanceof Error ? error.name : "unknown",
+    });
+  }
+}
 // Score the submitted transcript. A scorer rejection is itself referee
 // evidence, so it is filed (best-effort) before the 400 goes back.
 async function scoreOrFileRejection(
@@ -778,6 +784,7 @@ async function scoreOrFileRejection(
         error: evidenceError instanceof Error ? evidenceError.name : "unknown",
       });
     }
+    await clearPracticeRecovery(repository, run);
     throw badRequest(error);
   }
 }

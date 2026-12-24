@@ -176,6 +176,15 @@ describe("Practice completion", () => {
       xpAwards: [{ source: "practice", label: "Practice cards", amount: 20 }],
     });
   });
+  it("does not offer a refused session for recovery again", async () => {
+    const { response } = await completePractice([{ cardId: 1, guess: 3 }]);
+    expect(response.statusCode).toBe(400);
+    expect(repository.completeRun).not.toHaveBeenCalled();
+    expect(repository.clearPracticeCheckpoint).toHaveBeenCalledWith(
+      profile.sub,
+      "run-practice",
+    );
+  });
   it("accepts a transcript of any length, in any order, and still records the run", async () => {
     const first = allCards[0]!;
     const later = allCards[70]!;

@@ -3,6 +3,10 @@ import type { StartedRun } from '@elixir-drop/contracts'
 import type { PracticeReviewItem, PracticeReviewStage } from './practice-review'
 
 export const PRACTICE_DRAFT_KEY = 'elixirdrop:practiceDraft:v2'
+// A session nobody is signed in to has its own place. It is dealt whenever the
+// account cannot be read (offline, signed out), and it must not take the place
+// of the signed-in player's unfinished session on the same device.
+export const GUEST_PRACTICE_DRAFT_KEY = `${PRACTICE_DRAFT_KEY}:guest`
 export const LEGACY_PRACTICE_DRAFT_KEY = 'elixirdrop:practiceDraft:v1'
 export const PRACTICE_DRAFT_CHUNK_SIZE = 20
 const CHUNK_PREFIX = `${PRACTICE_DRAFT_KEY}:chunk:`
@@ -57,10 +61,13 @@ function chunkKey(runId: string, index: number): string {
   return `${CHUNK_PREFIX}${runId}:${String(index).padStart(4, '0')}`
 }
 
-function storedMeta(): StoredPracticeDraft | undefined {
+function draftKey(playerId: string | null): string {
+  return playerId === null ? GUEST_PRACTICE_DRAFT_KEY : PRACTICE_DRAFT_KEY
+}
+
+function storedMeta(key: string): StoredPracticeDraft | undefined {
   try {
-    return object(JSON.parse(localStorage.getItem(PRACTICE_DRAFT_KEY) || 'null')) as unknown as
-      StoredPracticeDraft | undefined
+    return object(JSON.parse(localStorage.getItem(key) || 'null')) as unknown as StoredPracticeDraft | undefined
   } catch {
     return undefined
   }
@@ -68,7 +75,8 @@ function storedMeta(): StoredPracticeDraft | undefined {
 
 function write(draft: PracticeDraft): boolean {
   const completedChunkCount = Math.floor(draft.answers.length / PRACTICE_DRAFT_CHUNK_SIZE)
-  const previous = storedMeta()
+  const key = draftKey(draft.playerId)
+  const previous = storedMeta(key)
   const previousChunkCount = previous?.run?.runId === draft.run.runId ? previous.chunkCount : 0
   let writtenBytes = 0
   try {
@@ -95,7 +103,7 @@ function write(draft: PracticeDraft): boolean {
     const initial = JSON.stringify({ ...base, lastSavedBytes: 0 })
     const stored: StoredPracticeDraft = { ...base, lastSavedBytes: writtenBytes + initial.length }
     const value = JSON.stringify(stored)
-    localStorage.setItem(PRACTICE_DRAFT_KEY, value)
+    localStorage.setItem(key, value)
     practiceDraftHealth.value = {
       state: 'saved',
       answerCount: draft.answers.length,
@@ -210,8 +218,8 @@ function parseProgress(
   }
 }
 
-function loadCurrent(playerId: string | null, now: number): PracticeDraft | null {
-  const value = object(JSON.parse(localStorage.getItem(PRACTICE_DRAFT_KEY) || 'null'))
+function loadCurrent(key: string, playerId: string | null, now: number): PracticeDraft | null {
+  const value = object(JSON.parse(localStorage.getItem(key) || 'null'))
   const valid = validRun(value, playerId, now)
   if (!valid || value?.version !== 2) return null
   const answerCount = Number(value.answerCount)
@@ -255,7 +263,11 @@ function loadLegacy(playerId: string | null, now: number): PracticeDraft | null 
 
 export function loadPracticeDraft(playerId: string | null, now = Date.now()): PracticeDraft | null {
   try {
-    const current = loadCurrent(playerId, now)
+    // A guest draft written before guests had their own place is under the
+    // shared key. validRun still refuses one that belongs to a player.
+    const current =
+      loadCurrent(draftKey(playerId), playerId, now) ??
+      (playerId === null ? loadCurrent(PRACTICE_DRAFT_KEY, playerId, now) : null)
     if (current) return current
     const legacy = loadLegacy(playerId, now)
     if (!legacy) return null
@@ -267,7 +279,7 @@ export function loadPracticeDraft(playerId: string | null, now = Date.now()): Pr
 }
 
 export function beginPracticeDraft(run: StartedRun, playerId: string | null): PracticeDraft {
-  clearPracticeDraft()
+  clearDraftAt(draftKey(playerId))
   const draft: PracticeDraft = {
     version: 2,
     playerId,
@@ -287,7 +299,7 @@ export function restorePracticeDraft(
   recovered: Omit<PracticeDraft, 'version' | 'playerId'>
 ): PracticeDraft | null {
   const draft: PracticeDraft = { version: 2, playerId, ...recovered }
-  clearPracticeDraft()
+  clearDraftAt(draftKey(playerId))
   return write(draft) ? draft : null
 }
 
@@ -316,27 +328,31 @@ export function practiceDraftDiagnostics(playerId: string | null) {
     : null
 }
 
+const DRAFT_KEYS = [PRACTICE_DRAFT_KEY, GUEST_PRACTICE_DRAFT_KEY]
+
 export function isPracticeDraftActive(runId: string): boolean {
-  try {
-    return storedMeta()?.run?.runId === runId
-  } catch {
-    return false
-  }
+  return DRAFT_KEYS.some((key) => storedMeta(key)?.run?.runId === runId)
 }
 
-export function clearPracticeDraft(runId?: string): void {
+function clearDraftAt(key: string): void {
   try {
-    const stored = storedMeta()
-    if (runId && stored?.run?.runId !== runId) return
+    const stored = storedMeta(key)
     if (stored?.run) {
       for (let index = 0; index < stored.chunkCount; index += 1) {
         localStorage.removeItem(chunkKey(stored.run.runId, index))
       }
     }
-    localStorage.removeItem(PRACTICE_DRAFT_KEY)
-    localStorage.removeItem(LEGACY_PRACTICE_DRAFT_KEY)
+    localStorage.removeItem(key)
+    if (key === PRACTICE_DRAFT_KEY) localStorage.removeItem(LEGACY_PRACTICE_DRAFT_KEY)
     practiceDraftHealth.value = { state: 'idle' }
   } catch {
     // A corrupt or unavailable store cannot hold a resumable draft.
+  }
+}
+
+/** Clears the draft of one run, wherever it is kept; with no run, every draft. */
+export function clearPracticeDraft(runId?: string): void {
+  for (const key of DRAFT_KEYS) {
+    if (runId === undefined || storedMeta(key)?.run?.runId === runId) clearDraftAt(key)
   }
 }
