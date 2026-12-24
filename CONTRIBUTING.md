@@ -35,7 +35,9 @@ screensaver without signing in.
 
 The HTTP server can run locally after `npm run build --workspace=@elixir-drop/api`
 and `npm run start --workspace=@elixir-drop/api`; it requires explicit isolated
-DynamoDB/configuration and never silently creates a local database. By default, `apps/web/public/api-config.json`
+DynamoDB/configuration and never silently creates a local database. The page's
+Content-Security-Policy allows a loopback API only under `npm run dev` (Vite adds
+those sources while serving; the built page names none). By default, `apps/web/public/api-config.json`
 points the dev server at the **deployed production API**. That means:
 
 - Browsing and most UI work need no sign-in and touch nothing.
