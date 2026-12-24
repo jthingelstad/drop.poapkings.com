@@ -164,4 +164,46 @@ void describe("AWS web hosting", () => {
       /192\.0\.2\.1|private-run-id|private-token/,
     );
   });
+
+  void it("answers an address the site does not have with a 404 page", () => {
+    const handler = runInNewContext(
+      `${webRequestFunctionCode.replace("import cf from 'cloudfront';", "")}\nhandler`,
+      { cf: { logCustomData: () => undefined } },
+    );
+    const request = (uri) =>
+      handler({
+        request: { headers: {}, rawQueryString: () => undefined, uri },
+        viewer: { ip: "192.0.2.1" },
+      });
+    for (const uri of [
+      "/nonsense",
+      "/nonsense/",
+      "/games/abc",
+      "/games/abc/",
+    ]) {
+      const response = request(uri);
+      assert.equal(response.statusCode, 404, uri);
+      assert.match(response.headers["content-type"].value, /^text\/html/);
+      assert.match(response.body, /<a href="\/">/);
+    }
+    // Every page the build writes still reaches its object.
+    const source = readFileSync(
+      new URL("../../apps/web/scripts/static-pages.ts", import.meta.url),
+      "utf8",
+    );
+    const slugs = [
+      ...source
+        .match(/STATIC_PAGE_SLUGS = \[([\s\S]*?)\] as const/)[1]
+        .matchAll(/'([a-z-]+)'/g),
+    ].map(([, slug]) => slug);
+    assert.ok(slugs.length >= 12);
+    for (const slug of slugs) {
+      const page = request(`/${slug}`);
+      assert.equal(page.statusCode, undefined, slug);
+      assert.equal(page.uri, `/${slug}/index.html`);
+    }
+    // The API and the share pages keep their own errors.
+    assert.equal(request("/api/nonsense").uri, "/nonsense");
+    assert.equal(request("/share/nonsense").uri, "/share/nonsense");
+  });
 });
