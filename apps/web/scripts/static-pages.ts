@@ -198,7 +198,7 @@ const FAQ_ITEMS = [
   ],
   [
     'How do badges work?',
-    'Each public badge is a ladder with several milestones. Stronger milestones change its medallion tier. A small set of hidden badges keeps its identity and requirement secret until earned.'
+    'Each public badge is a ladder with several milestones. Stronger milestones change its medallion tier. A small set of hidden badges keeps its art and requirement secret until earned.'
   ],
   [
     'How do I contact Drop or dispute a run?',
@@ -301,7 +301,7 @@ ${pageSections([
     )}${paragraph(
       'A shared run shows your name and profile picture as they were when you shared it, your arena, mode, score, completion date, and a bounded chart derived from the validated game record. Drop counts only the landing page&rsquo;s browser callback toward Herald—not link-preview HTML or image requests. The callback is deduplicated through a one-way, salted request fingerprint; Drop does not store the raw IP address or full browser user-agent, your own device is not counted, and credit per run stops at a fixed cap. Home and badge invitations do not count toward Herald.'
     )}${paragraph(
-      'Opening a valid shared run or invitation stores either its public player-and-run IDs or its six-character invitation token in that browser for up to 30 days. If that attribution leads to a genuinely new account, Drop credits one Recruiter milestone to the sharer when the new player completes sign-in and creates the account. The relationship is private, and the attribution is consumed when you start signing in with Elixir.'
+      'Opening a valid shared run or invitation stores either its public player-and-run IDs or its six-character invitation token in that browser for up to 30 days. If that attribution leads to a genuinely new account, Drop credits one Recruiter milestone to the sharer when the new player completes sign-in and creates the account. The relationship is private, and the attribution is cleared from that browser when a sign-in with Elixir completes.'
     )}`
   ),
   section(
@@ -397,7 +397,7 @@ const MODE_DETAILS: Record<
     format: '3 lives · accelerating',
     ranked: 'Yes · most cleared',
     overview:
-      'Cards fall from the sky while you clear each one by cost. The pace accelerates, and a landed card or wrong answer costs one of three lives.',
+      'Cards fall from the sky while you clear each one by cost. The pace accelerates, and a card that lands costs one of three lives.',
     choose: 'Choose Rain for the most arcade-like way to build fast visual recall.'
   }
 }
