@@ -499,16 +499,28 @@ void describe("deployment parameters", () => {
     assert.match(apiRole, /dynamodb:TransactWriteItems/);
   });
 
-  void it("keeps security headers on browser documents without changing JSON API behavior", () => {
+  void it("keeps security headers on browser documents and API paths without changing the API's CORS", () => {
     assert.match(
       template,
       /DefaultCacheBehavior:[\s\S]*?ResponseHeadersPolicyId: e61eb60c-9c35-4d20-a928-2b84e02af89c/,
     );
-    const apiBehavior = template.match(
-      /- PathPattern: \/api\/\*[\s\S]*?ViewerProtocolPolicy: redirect-to-https/,
-    )?.[0];
-    assert.ok(apiBehavior);
-    assert.doesNotMatch(apiBehavior, /ResponseHeadersPolicyId/);
+    // The API answers CORS from its own allow-list, so its paths take the
+    // managed security-headers policy, never the one that adds a wildcard
+    // Access-Control-Allow-Origin.
+    for (const path of ["/api/*", "/share/*", "/share-assets/*"]) {
+      const start = template.indexOf(`- PathPattern: ${path}\n`);
+      assert.notEqual(start, -1, path);
+      const behavior = template.slice(
+        start,
+        template.indexOf("ViewerProtocolPolicy: redirect-to-https", start),
+      );
+      assert.deepEqual(
+        behavior.match(/ResponseHeadersPolicyId: .*/g),
+        ["ResponseHeadersPolicyId: 67f7725c-6f97-4210-82d7-5512b31e9d03"],
+        path,
+      );
+      assert.doesNotMatch(behavior, /e61eb60c/, path);
+    }
     const updatesBehavior = template.match(
       /- PathPattern: \/updates\/\*[\s\S]*?ViewerProtocolPolicy: redirect-to-https/,
     )?.[0];
