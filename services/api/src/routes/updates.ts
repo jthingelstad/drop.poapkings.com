@@ -53,10 +53,21 @@ function dateLabel(value: string): string {
     day: "numeric",
   }).format(new Date(value));
 }
+// The archive page loads only its own stylesheet, the font that stylesheet
+// names, and same-origin images: no script, no inline style, no form. The
+// policy allows exactly that and refuses framing. The feed is not a document
+// a browser renders as a page, so it keeps the plain headers.
+const PAGE_SECURITY_HEADERS = {
+  "content-security-policy":
+    "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "x-frame-options": "DENY",
+};
 function pageResponse(
   contentType: string,
   body: string,
   head: boolean,
+  extraHeaders: Record<string, string> = {},
 ): HttpResponse {
   return {
     statusCode: 200,
@@ -64,6 +75,7 @@ function pageResponse(
       "content-type": contentType,
       "cache-control": "public, max-age=60",
       "x-content-type-options": "nosniff",
+      ...extraHeaders,
     },
     body: head ? "" : body,
   };
@@ -167,6 +179,7 @@ export async function getUpdatesPage(context: RouteContext, head: boolean) {
     "text/html; charset=utf-8",
     renderUpdatesPage(entries),
     head,
+    PAGE_SECURITY_HEADERS,
   );
 }
 export async function getUpdatesFeed(context: RouteContext, head: boolean) {

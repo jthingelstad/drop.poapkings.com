@@ -8,6 +8,8 @@ import {
 } from "../src/player-updates.js";
 import {
   getUpdates,
+  getUpdatesFeed,
+  getUpdatesPage,
   publishUpdate,
   renderUpdatesFeed,
   renderUpdatesPage,
@@ -135,6 +137,64 @@ describe("player Update routes", () => {
       entry,
       "updates-bearer",
     );
+  });
+  it("serves the archive page with a policy that fits what it loads, and refuses framing", async () => {
+    const repository = {
+      useRateLimit: vi.fn().mockResolvedValue(undefined),
+      updates: vi.fn().mockResolvedValue([entry]),
+    };
+    const response = await getUpdatesPage(
+      context(event("GET", "/updates/"), repository),
+      false,
+    );
+    expect(response.statusCode).toBe(200);
+    expect(response.headers).toEqual({
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "public, max-age=60",
+      "x-content-type-options": "nosniff",
+      "content-security-policy":
+        "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "x-frame-options": "DENY",
+    });
+    // The policy holds only while the page stays this plain: a same-origin
+    // stylesheet and images, with no script, inline style or form.
+    const html = response.body ?? "";
+    expect(html).toContain('<link rel="stylesheet" href="/static-pages.css">');
+    expect(html).not.toMatch(/<script|<style|\sstyle=|<form|<iframe/i);
+    expect(
+      [
+        ...html.matchAll(
+          /<(?:img|link rel="(?:icon|stylesheet)")[^>]*?(?:src|href)="([^"]+)"/g,
+        ),
+      ].map((match) => match[1]),
+    ).toEqual([
+      "/assets/icon/drop-icon-192.png",
+      "/static-pages.css",
+      "/assets/icon/drop-icon-192.png",
+    ]);
+    const head = await getUpdatesPage(
+      context(event("HEAD", "/updates/"), repository),
+      true,
+    );
+    expect(head.body).toBe("");
+    expect(head.headers).toEqual(response.headers);
+  });
+  it("leaves the feed's headers as they were", async () => {
+    const repository = {
+      useRateLimit: vi.fn().mockResolvedValue(undefined),
+      updates: vi.fn().mockResolvedValue([entry]),
+    };
+    const response = await getUpdatesFeed(
+      context(event("GET", "/feed.xml"), repository),
+      false,
+    );
+    expect(response.headers).toEqual({
+      "content-type": "application/rss+xml; charset=utf-8",
+      "cache-control": "public, max-age=60",
+      "x-content-type-options": "nosniff",
+    });
+    expect(response.body).toContain("<title>Elixir Drop Updates</title>");
   });
   it("renders the archive and RSS from the same records", () => {
     const html = renderUpdatesPage([entry]);
