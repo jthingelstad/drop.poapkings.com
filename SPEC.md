@@ -500,6 +500,10 @@ elixirdrop:practiceDraft:v2         -> lib/practice-draft.ts localStorage active
                                        sub-20-answer tail, review queue, server
                                        checkpoint cursor, and owning public
                                        player id; removed after completion settles
+elixirdrop:practiceDraft:v2:guest   -> lib/practice-draft.ts localStorage the same, for a run with
+                                       no player (signed out, or the account unreadable offline).
+                                       Kept beside the player's draft and never over it; removed
+                                       when that run ends, is replaced, or expires with its signature
 elixirdrop:practiceDraft:v2:chunk:* -> lib/practice-draft.ts localStorage immutable 20-answer
                                        chunks for the active run
 elixirdrop:practiceDraft:v1         -> lib/practice-draft.ts migration-only reader for an
