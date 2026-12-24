@@ -582,10 +582,13 @@ void describe("deployment parameters", () => {
     assert.ok(refereeRole);
     assert.match(refereeRole, /PolicyName: elixir-drop-referee-bounded/);
     // Only the managed host's user may take the role, never the whole account.
-    assert.match(
-      refereeRole,
-      /Principal:\s+(?:#[^\n]*\s+)*AWS: !Sub arn:\$\{AWS::Partition\}:iam::\$\{AWS::AccountId\}:user\/elixir-drop\s+Action: sts:AssumeRole/,
+    const trust = refereeRole.slice(0, refereeRole.indexOf("Policies:"));
+    assert.ok(
+      trust.includes(
+        "AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:user/elixir-drop\n",
+      ),
     );
+    assert.equal(trust.split("AWS: !Sub").length, 2);
     assert.doesNotMatch(refereeRole, /:root/);
     assert.match(
       refereeRole,
