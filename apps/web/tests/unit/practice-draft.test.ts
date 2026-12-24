@@ -3,6 +3,7 @@ import type { StartedRun } from '@elixir-drop/contracts'
 import {
   beginPracticeDraft,
   clearPracticeDraft,
+  isPracticeDraftActive,
   LEGACY_PRACTICE_DRAFT_KEY,
   loadPracticeDraft,
   PRACTICE_DRAFT_KEY,
@@ -69,6 +70,22 @@ describe('Practice draft journal', () => {
     expect(loadPracticeDraft(playerId)?.run.runId).toBe('newer-run')
     clearPracticeDraft('newer-run')
     expect(loadPracticeDraft(playerId)).toBeNull()
+  })
+
+  it("keeps a player's unfinished session when a session nobody is signed in to is dealt", () => {
+    const answers = [{ cardId: 26000000, guess: 3, responseMs: 812, assisted: false, correct: true }]
+    savePracticeDraft(beginPracticeDraft(run('player-run'), playerId), { answers, reviewQueue: [], recovered: 0 })
+
+    // Offline or signed out: the account cannot be read, so the owner is null.
+    expect(loadPracticeDraft(null)).toBeNull()
+    beginPracticeDraft(run('offline-run'), null)
+    expect(isPracticeDraftActive('player-run')).toBe(true)
+    expect(isPracticeDraftActive('offline-run')).toBe(true)
+    expect(loadPracticeDraft(null)?.run.runId).toBe('offline-run')
+    clearPracticeDraft('offline-run')
+    expect(loadPracticeDraft(null)).toBeNull()
+
+    expect(loadPracticeDraft(playerId)).toMatchObject({ run: { runId: 'player-run' }, answers: [{ cardId: 26000000 }] })
   })
 
   it('fails closed on a transcript card outside the signed pool', () => {
