@@ -200,29 +200,41 @@ export async function elixirCallback(
 ) {
   const q = request.query ?? {};
   const nowSeconds = Math.floor(Date.now() / 1000);
-  if (!q.state || !q.code) return failTo(config.appUrl, "missing_code");
+  // Each failure sends the person back to the login page with a code. The
+  // code is the only trace of why, so it is logged: one of this file's fixed
+  // names or the OAuth client's (with its detail, an error class or a fixed
+  // word), never anything the request supplied.
+  const fail = (code: string, detail?: string) => {
+    console.warn("Elixir sign-in failed", {
+      requestId: request.requestId,
+      code,
+      ...(detail ? { detail } : {}),
+    });
+    return failTo(config.appUrl, code);
+  };
+  if (!q.state || !q.code) return fail("missing_code");
   if (q.iss && q.iss.replace(/\/$/, "") !== config.elixirMcpBaseUrl)
-    return failTo(config.appUrl, "wrong_issuer");
+    return fail("wrong_issuer");
   const login = await repository.takeElixirLogin(q.state, nowSeconds);
-  if (!login) return failTo(config.appUrl, "login_expired");
+  if (!login) return fail("login_expired");
   const exchanged = await client.exchange({
     code: q.code,
     codeVerifier: login.verifier,
     redirectUri: callbackUri(config.appUrl),
   });
-  if (!exchanged.ok) return failTo(config.appUrl, exchanged.code);
+  if (!exchanged.ok) return fail(exchanged.code, exchanged.detail);
   const token = exchanged.tokens.accessToken;
   // Who, in order: a person with their players (not an agent's grant),
   // then the address.
   const players = await client.selfPlayers(token);
-  if (!players.ok) return failTo(config.appUrl, players.code);
+  if (!players.ok) return fail(players.code, players.detail);
   const who = await client.userinfo(token);
-  if (!who.ok) return failTo(config.appUrl, who.code);
+  if (!who.ok) return fail(who.code, who.detail);
   let email: string;
   try {
     email = normalizeEmail(who.user.email);
   } catch {
-    return failTo(config.appUrl, "email_unavailable");
+    return fail("email_unavailable");
   }
   const accountId = who.user.sub;
   // Which Drop account this is (see the header). Pointer first; a pointer
@@ -235,11 +247,10 @@ export async function elixirCallback(
   }
   if (login.linkSub) {
     const own = await repository.getProfile(login.linkSub);
-    if (!own) return failTo(config.appUrl, "login_expired");
-    if (target && target.sub !== own.sub)
-      return failTo(config.appUrl, "elixir_account_in_use");
+    if (!own) return fail("login_expired");
+    if (target && target.sub !== own.sub) return fail("elixir_account_in_use");
     if (own.elixirAccountId && own.elixirAccountId !== accountId)
-      return failTo(config.appUrl, "elixir_account_mismatch");
+      return fail("elixir_account_mismatch");
     target = own;
   } else if (!target) {
     target = await repository.getProfile(emailSubject(email));
@@ -261,9 +272,8 @@ export async function elixirCallback(
   });
   if (target && bindable) {
     const bound = await repository.bindElixirAccount(sub, accountId, link);
-    if (bound === "missing_profile")
-      return failTo(config.appUrl, "login_expired");
-    if (bound !== "bound") return failTo(config.appUrl, bound);
+    if (bound === "missing_profile") return fail("login_expired");
+    if (bound !== "bound") return fail(bound);
     // The Drop tag is the Elixir account's primary player, or nothing: a tag
     // typed into Drop before 2026-11-12 goes once a sign-in finds no
     // primary player to put in its place.
