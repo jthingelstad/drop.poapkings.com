@@ -15,16 +15,7 @@ import { pathToFileURL } from "node:url";
 import lockfile from "../package-lock.json" with { type: "json" };
 
 /** Accepted advisories; the gate fails again on the day after `expires`. */
-export const EXCEPTIONS = [
-  {
-    advisory: "GHSA-fc5q-39xc-vjpf",
-    package: "picomatch",
-    expires: "2026-11-24",
-    developmentOnly: true,
-    reason:
-      "Upstream lists no patched release. Only development tools use picomatch for file matching.",
-  },
-];
+export const EXCEPTIONS = [];
 
 // npm marks a locked copy dev:true only when exclusively development code
 // needs it. Copies shared with production (including optional dependencies)
