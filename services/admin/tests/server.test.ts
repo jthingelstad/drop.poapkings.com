@@ -1,4 +1,5 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -19,6 +20,7 @@ async function fixture(
     changes: [],
   })),
   updatesRunner: ScriptRunner = vi.fn(async () => ({ entries: [] })),
+  allowedHosts?: string[],
 ) {
   const staticRoot = await mkdtemp(join(tmpdir(), "drop-admin-"));
   await writeFile(join(staticRoot, "index.html"), "<h1>Control Room</h1>");
@@ -26,6 +28,7 @@ async function fixture(
     repoRoot: "/repo",
     staticRoot,
     allowedLogin: "jamie@example.com",
+    ...(allowedHosts ? { allowedHosts } : {}),
     devBypassIdentity: bypass,
     runner,
     accountRunner,
@@ -36,6 +39,41 @@ async function fixture(
   if (!address || typeof address === "string") throw new Error("No address");
   close = () => new Promise<void>((resolve) => server.close(() => resolve()));
   return `http://127.0.0.1:${address.port}`;
+}
+
+// fetch always sends the address it connected to as Host. These requests
+// connect to the same loopback port and name a different host.
+function requestAs(
+  base: string,
+  host: string,
+  path: string,
+  init: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+  } = {},
+): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const outgoing = httpRequest(
+      new URL(path, base),
+      {
+        method: init.method ?? "GET",
+        headers: { ...init.headers, Host: host },
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on("data", (chunk: Buffer) => chunks.push(chunk));
+        response.on("end", () =>
+          resolve({
+            status: response.statusCode ?? 0,
+            body: Buffer.concat(chunks).toString("utf8"),
+          }),
+        );
+      },
+    );
+    outgoing.on("error", reject);
+    outgoing.end(init.body);
+  });
 }
 
 it("requires the trusted Tailscale identity header outside local development", async () => {
@@ -387,4 +425,183 @@ it("gives launchd the executable path required by the AWS credential process", a
   expect(installer).toContain("${dirname(node)}:/opt/homebrew/bin");
   expect(installer).toContain("DROP_ADMIN_ACCOUNT_PROFILE");
   expect(installer).not.toContain("DROP_ADMIN_UPDATES_PROFILE");
+});
+
+it("refuses a request addressed to a host it does not serve, whatever else the request carries", async () => {
+  const runner = vi.fn(async () => ({ status: "ok", players: [] }));
+  const base = await fixture(runner, false);
+  const identity = { "Tailscale-User-Login": "jamie@example.com" };
+  const overview = await fetch(`${base}/api/overview`, { headers: identity });
+  expect(overview.status).toBe(200);
+  const { csrfToken } = (await overview.json()) as { csrfToken: string };
+  runner.mockClear();
+
+  for (const host of [
+    "control.example.com",
+    "control.example.com:8780",
+    "ts.net",
+    "host.ts.net.example.com",
+    "192.168.1.20:8780",
+    "100.64.0.5",
+  ]) {
+    for (const path of ["/", "/api/overview", "/healthz", "/assets/app.js"]) {
+      const got = await requestAs(base, host, path, { headers: identity });
+      expect(got.status, `${host} GET ${path}`).toBe(421);
+      expect(JSON.parse(got.body)).toEqual({ error: "host_not_allowed" });
+    }
+    const posted = await requestAs(base, host, "/api/runs/run-1/decision", {
+      method: "POST",
+      headers: {
+        ...identity,
+        "Content-Type": "application/json",
+        Origin: `http://${host}`,
+        "X-Drop-Admin-CSRF": csrfToken,
+      },
+      body: JSON.stringify({
+        action: "clear",
+        reason: "Evidence supports normal human play.",
+      }),
+    });
+    expect(posted.status, `${host} POST`).toBe(421);
+  }
+  expect(runner).not.toHaveBeenCalled();
+});
+
+it("serves the loopback names and, by default, any name Tailscale Serve presents", async () => {
+  const runner = vi.fn(async () => ({ status: "ok", players: [] }));
+  const base = await fixture(runner, false);
+  const identity = { "Tailscale-User-Login": "jamie@example.com" };
+  const port = new URL(base).port;
+  for (const host of [
+    `127.0.0.1:${port}`,
+    `localhost:${port}`,
+    `[::1]:${port}`,
+    "localhost:8781",
+    "fixed-host.example-tailnet.ts.net",
+    "fixed-host.example-tailnet.ts.net:10443",
+    "Fixed-Host.Example-Tailnet.TS.net",
+  ]) {
+    const page = await requestAs(base, host, "/", { headers: identity });
+    expect(page.status, host).toBe(200);
+    expect(page.body).toContain("Control Room");
+    const overview = await requestAs(base, host, "/api/overview", {
+      headers: identity,
+    });
+    expect(overview.status, host).toBe(200);
+  }
+  // The allow-list comes first and replaces nothing: identity is still required.
+  const anonymous = await requestAs(
+    base,
+    "fixed-host.example-tailnet.ts.net",
+    "/api/overview",
+  );
+  expect(anonymous.status).toBe(401);
+  const health = await fetch(`${base}/healthz`);
+  expect(health.status).toBe(200);
+  await expect(health.json()).resolves.toEqual({ status: "ok" });
+});
+
+it("narrows the served names to the configured list, keeping loopback", async () => {
+  const base = await fixture(vi.fn(), true, undefined, undefined, [
+    "fixed-host.example-tailnet.ts.net",
+    "Other-Host.example-tailnet.ts.net:8443",
+  ]);
+  const statusFor = async (host: string) =>
+    (await requestAs(base, host, "/")).status;
+  expect(await statusFor("fixed-host.example-tailnet.ts.net")).toBe(200);
+  expect(await statusFor("fixed-host.example-tailnet.ts.net:10443")).toBe(200);
+  expect(await statusFor("other-host.example-tailnet.ts.net:8443")).toBe(200);
+  expect(await statusFor("other-host.example-tailnet.ts.net")).toBe(421);
+  expect(await statusFor("other-host.example-tailnet.ts.net:443")).toBe(421);
+  expect(await statusFor("someone-else.other-tailnet.ts.net")).toBe(421);
+  expect((await fetch(`${base}/`)).status).toBe(200);
+  expect(() =>
+    createAdminServer({
+      repoRoot: "/repo",
+      staticRoot: "/nowhere",
+      allowedLogin: "jamie@example.com",
+      allowedHosts: ["https://fixed-host.example-tailnet.ts.net/"],
+    }),
+  ).toThrow("Invalid allowed host");
+});
+
+it("refuses an identifier or free text that a script could read as a flag", async () => {
+  const runner = vi.fn(async () => ({ status: "ok", players: [] }));
+  const updatesRunner = vi.fn(async () => ({ entries: [] }));
+  const base = await fixture(runner, true, undefined, updatesRunner);
+  const { csrfToken } = (await (
+    await fetch(`${base}/api/overview`)
+  ).json()) as {
+    csrfToken: string;
+  };
+  runner.mockClear();
+  const post = (path: string, body: unknown) =>
+    fetch(`${base}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: base,
+        "X-Drop-Admin-CSRF": csrfToken,
+      },
+      body: JSON.stringify(body),
+    });
+  const decision = {
+    action: "clear",
+    reason: "Evidence supports normal human play.",
+  };
+
+  for (const response of [
+    await fetch(`${base}/api/players/--limit`),
+    await fetch(`${base}/api/players/-p1`),
+    await fetch(`${base}/api/runs/--json`),
+    await post("/api/runs/--visibility/decision", decision),
+    await post("/api/runs/decisions", {
+      ...decision,
+      runIds: ["run-1", "-x1"],
+    }),
+    await post("/api/players/--restore/ranked-access", {
+      status: "restricted",
+      reason: "Repeated automated input.",
+    }),
+  ]) {
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toEqual({
+      error: "invalid_request",
+      detail: "Invalid identifier",
+    });
+  }
+
+  const flagText = await post("/api/runs/run-1/decision", {
+    action: "clear",
+    reason: "--visibility hidden for this run",
+  });
+  expect(flagText.status).toBe(400);
+  await expect(flagText.json()).resolves.toEqual({
+    error: "invalid_request",
+    detail: "reason must not start with a hyphen",
+  });
+  const access = await post("/api/players/player-1/ranked-access", {
+    status: "restricted",
+    reason: "  -restore this player",
+  });
+  expect(access.status).toBe(400);
+  for (const update of [
+    { kind: "message", title: "--impact major", body: "A plain body." },
+    { kind: "message", title: "A plain title", body: "--kind season" },
+    { kind: "message", title: "A title", body: "A body.", impact: "--body" },
+  ]) {
+    const published = await post("/api/updates", update);
+    expect(published.status).toBe(400);
+    expect(((await published.json()) as { detail: string }).detail).toMatch(
+      /must not start with a hyphen$/,
+    );
+  }
+  expect(runner).not.toHaveBeenCalled();
+  expect(updatesRunner).not.toHaveBeenCalled();
+
+  // Identifiers that already worked still do, a reference with # included.
+  expect((await fetch(`${base}/api/players/%23PONE`)).status).toBe(200);
+  expect((await fetch(`${base}/api/runs/run-1`)).status).toBe(200);
+  expect(runner).toHaveBeenCalledWith("referee-player.mjs", ["#PONE"]);
+  expect(runner).toHaveBeenCalledWith("referee-run.mjs", ["run-1"]);
 });

@@ -13,7 +13,11 @@ import { promisify } from "node:util";
 const execFileAsync = promisify(execFile);
 const JSON_LIMIT = 16_384;
 const BULK_DECISION_LIMIT = 200;
-const IDENTIFIER = /^[#A-Za-z0-9-]{3,128}$/;
+// An identifier is passed to a script as a positional argument, so it must
+// never open with a hyphen: the script would read it as a flag.
+const IDENTIFIER = /^[#A-Za-z0-9][#A-Za-z0-9-]{2,127}$/;
+const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
+const DEFAULT_ALLOWED_HOST_SUFFIX = ".ts.net";
 const MIME: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
   ".html": "text/html; charset=utf-8",
@@ -36,6 +40,10 @@ export type AdminServerOptions = {
   repoRoot: string;
   staticRoot: string;
   allowedLogin: string;
+  // Hostnames, each with an optional port, that a request may name in its
+  // Host header besides the loopback names. Left out or empty, any name
+  // under .ts.net is accepted (what Tailscale Serve presents).
+  allowedHosts?: string[];
   devBypassIdentity?: boolean;
   runner?: ScriptRunner;
   accountRunner?: ScriptRunner;
@@ -55,6 +63,42 @@ function safeEqual(left: string, right: string): boolean {
   const a = Buffer.from(left);
   const b = Buffer.from(right);
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+type HostName = { hostname: string; port?: string };
+
+function parseHost(value: string | undefined): HostName | undefined {
+  const match = /^(\[[0-9a-f:]+\]|[a-z0-9.-]+)(?::(\d{1,5}))?$/.exec(
+    (value ?? "").trim().toLowerCase(),
+  );
+  if (!match?.[1]) return undefined;
+  const hostname = match[1].replace(/\.$/, "");
+  if (!hostname) return undefined;
+  return { hostname, ...(match[2] ? { port: match[2] } : {}) };
+}
+
+// The service trusts an identity header and answers on loopback, so the name
+// a request was addressed to is part of the boundary: it serves only the
+// loopback names and the names Tailscale Serve presents, and nothing sent to
+// any other name.
+function hostGuard(allowedHosts: string[] = []) {
+  const configured = allowedHosts.map((entry) => {
+    const parsed = parseHost(entry);
+    if (!parsed) throw new Error(`Invalid allowed host: ${entry}`);
+    return parsed;
+  });
+  return (request: IncomingMessage): boolean => {
+    const host = parseHost(request.headers.host);
+    if (!host) return false;
+    if (LOOPBACK_HOSTNAMES.has(host.hostname)) return true;
+    if (!configured.length)
+      return host.hostname.endsWith(DEFAULT_ALLOWED_HOST_SUFFIX);
+    return configured.some(
+      (allowed) =>
+        allowed.hostname === host.hostname &&
+        (allowed.port === undefined || allowed.port === host.port),
+    );
+  };
 }
 
 function operatorFor(
@@ -114,6 +158,11 @@ function stringField(
     value.trim().length > maximum
   )
     throw new Error(`${name} must contain ${minimum}..${maximum} characters`);
+  // Every such field is handed to a script as the value of a flag. Text that
+  // opens with a hyphen could be read as a flag of its own, so it is refused
+  // here instead of being passed on.
+  if (value.trim().startsWith("-"))
+    throw new Error(`${name} must not start with a hyphen`);
   return value.trim();
 }
 
@@ -349,6 +398,7 @@ function accessArguments(
 
 export function createAdminServer(options: AdminServerOptions): Server {
   const csrfToken = randomBytes(32).toString("base64url");
+  const hostAllowed = hostGuard(options.allowedHosts);
   const run = options.runner ?? defaultScriptRunner(options.repoRoot);
   const runAccount =
     options.accountRunner ?? defaultAccountScriptRunner(options.repoRoot);
@@ -357,10 +407,11 @@ export function createAdminServer(options: AdminServerOptions): Server {
 
   return createServer(async (request, response) => {
     try {
-      const url = new URL(
-        request.url ?? "/",
-        `http://${request.headers.host ?? "localhost"}`,
-      );
+      // Before the health check, identity and every route, static files
+      // included.
+      if (!hostAllowed(request))
+        return json(response, 421, { error: "host_not_allowed" });
+      const url = new URL(request.url ?? "/", "http://control-room.invalid");
       if (url.pathname === "/healthz")
         return json(response, 200, { status: "ok" });
       const operator = operatorFor(request, options);

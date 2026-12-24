@@ -73,6 +73,19 @@ mode-0600 `.env` and send it only to the HTTPS API publish route.
 - The service refuses non-loopback binds.
 - Production requires the exact `Tailscale-User-Login` configured in
   `DROP_ADMIN_ALLOWED_LOGIN` (default `jthingelstad@github`).
+- Every request, static files and `/healthz` included, must name an allowed
+  host in its `Host` header or it is refused with HTTP 421 before identity is
+  read. The loopback names (`127.0.0.1`, `localhost`, `[::1]`, any port) are
+  always allowed. By default, with nothing configured, so is any name under
+  `.ts.net`, which is what Tailscale Serve presents. To narrow that to the
+  host's own name, set `DROP_ADMIN_ALLOWED_HOSTS` to a comma-separated list of
+  hostnames, each with an optional port (`host.example.ts.net` or
+  `host.example.ts.net:8443`); a name with no port matches at any port. The
+  installer does not write this variable: Tailscale Serve is configured
+  outside the repository, so the installer cannot know the name. A bare
+  tailnet IP or a short machine name is not allowed unless listed.
+- Identifiers and free text from a request reach the referee and Updates
+  scripts as arguments, so neither may start with a hyphen.
 - State-changing requests require a process-random CSRF token and same-origin
   `Origin`/`Referer` proof.
 - CSP denies third-party connections, embedding, and remote assets.
