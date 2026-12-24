@@ -3,6 +3,7 @@ import preact from '@preact/preset-vite'
 import { execSync } from 'node:child_process'
 import { renderStaticPage, renderUpdatesFeed, STATIC_PAGE_SLUGS } from './scripts/static-pages.ts'
 import { renderSitemap } from './scripts/sitemap.ts'
+import { withDevLoopbackSources } from './scripts/dev-csp.ts'
 
 function runGit(command: string): string | undefined {
   try {
@@ -84,10 +85,20 @@ function staticPagesPlugin(): Plugin {
   }
 }
 
+// Dev server only (`apply: 'serve'`): the built index.html keeps the policy
+// exactly as written in the source file.
+function devLoopbackCspPlugin(): Plugin {
+  return {
+    name: 'elixir-drop-dev-loopback-csp',
+    apply: 'serve',
+    transformIndexHtml: (html) => withDevLoopbackSources(html)
+  }
+}
+
 const currentBuildId = buildId()
 
 export default defineConfig({
-  plugins: [preact(), versionManifestPlugin(currentBuildId), staticPagesPlugin()],
+  plugins: [preact(), versionManifestPlugin(currentBuildId), staticPagesPlugin(), devLoopbackCspPlugin()],
   base: '/',
   define: {
     __ELIXIR_DROP_BUILD_ID__: JSON.stringify(currentBuildId),
