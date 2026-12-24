@@ -463,6 +463,53 @@ describe('Survival gameplay', () => {
     Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
   })
 
+  // The card on screen is already cleared in the beat after a correct answer.
+  // Recording it twice made the server void the whole run.
+  it('hidden just after a correct answer, the run ends on the next card', async () => {
+    const cards = fakeCards(20)
+    session = makeSession(cards)
+    hoisted.session.current = session
+
+    const host = await startTimed(<Survival />)
+    press(host, cards[0]!.elixir)
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    try {
+      void act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      advance(1100)
+    } finally {
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    }
+
+    expect(session.complete).toHaveBeenCalledTimes(1)
+    const payload = session.complete.mock.calls[0]![0] as { answers: Array<{ cardId: number; guess: number | null }> }
+    expect(payload.answers.map((entry) => entry.cardId)).toEqual([cards[0]!.id, cards[1]!.id])
+    expect(payload.answers[1]!.guess).toBeNull()
+    expect(host.textContent).toContain('1 streak')
+  })
+
+  it('hidden just after the last card is cleared, the run is still a win', async () => {
+    const cards = fakeCards(1)
+    session = makeSession(cards)
+    hoisted.session.current = session
+
+    const host = await startTimed(<Survival />)
+    press(host, cards[0]!.elixir)
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    try {
+      void act(() => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      advance(1100)
+    } finally {
+      Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    }
+
+    expect(host.textContent).toContain('Survival · cleared!')
+    expect(session.complete).toHaveBeenCalledTimes(1)
+  })
+
   // Regression: on a PB the summary used to assign best = the streak just set,
   // so "Streak" and "Prev best" showed the same number and the mark the player
   // actually beat was lost.
