@@ -112,8 +112,8 @@ interrupting a CloudFormation or CloudFront deployment:
 - **`dependabot-automerge.yml`** arms auto-merge on Dependabot's minor and
   patch pull requests ("Dependency updates" below).
 - **`main-catch-up.yml`** dispatches `Validate Main`, then `Build and Deploy`,
-  hourly for a `main` head no push validated (a Dependabot auto-merge;
-  "Dependency updates").
+  on an hourly cron (GitHub often starts it hours late) for a `main` head no
+  push validated or promoted (a Dependabot auto-merge; "Dependency updates").
 
 The classifier is tested code in `scripts/classify-ci-scope.mjs`. API and
 infrastructure changes deploy and smoke the Lambda without rebuilding or
@@ -224,14 +224,18 @@ Two consequences:
   `Validate Main` for a Dependabot merge commit, and a validation that token
   dispatched raises no `workflow_run` event, so `Build and Deploy` does not
   follow it either (seen on b4b7811, 2026-11-02). `workflow_dispatch` is the
-  one event that token can still start, so once an hour
+  one event that token can still start, so on an hourly cron
   `.github/workflows/main-catch-up.yml` takes the step the head of `main` is
   missing: with no `Validate Main` run ten minutes after landing, it
-  dispatches one; ten minutes after that validation passes with no deploy
-  run for the head, it dispatches `Build and Deploy`, which still refuses a
-  SHA `Validate Main` has not passed. A failed validation waits for a person.
-  A dependency update therefore reaches production within about two hours,
-  sooner if another merge lands. A GitHub App token stored as a Dependabot
+  dispatches one; ten minutes after that validation passes, when the head
+  has no `production-head-<sha>` marker (only a finished promotion uploads
+  one) and no deploy run for it is waiting, running or failed, it dispatches
+  `Build and Deploy`, which still refuses a SHA `Validate Main` has not
+  passed. A deploy run that ended green as superseded does not count as a
+  deploy of the head. A failed validation or deploy waits for a person.
+  GitHub starts scheduled workflows late, here often by hours, so a
+  dependency update reaches production two catch-up runs after it merges:
+  usually the same day, sooner if another merge lands. A GitHub App token stored as a Dependabot
   secret would restore the push trigger itself; that is a credential change
   for Jamie.
 
