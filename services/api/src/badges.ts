@@ -646,10 +646,21 @@ const FORWARD_ONLY_BADGES = [
 
 const LOCAL_DAY_BADGES = ["daily-drop", "marathon"] as const;
 
+// Counters every game of a mode moves. A bag behind history on one of them
+// missed a completion: badge writes are best-effort.
+const VOLUME_BADGES = [
+  "surge-runner",
+  "trade-reader",
+  "last-stand",
+  "bridge-read",
+  "stormchaser",
+  "reps",
+] as const;
+
 // A live completion counts the player's own calendar day; history keeps only
 // the UTC instant. A bag built live therefore knows its days better than any
-// rebuild, so a rebuild keeps them while the runs they count are unchanged,
-// and never lowers them unless a run is excluded.
+// rebuild, so a rebuild keeps them while the bag covers the same runs, and
+// never lowers them unless a run is excluded.
 function keepLocalDays(
   input: BadgeCounters,
   rebuilt: BadgeCounters,
@@ -657,9 +668,14 @@ function keepLocalDays(
   decisionRevision: number | undefined,
 ): void {
   if (input.version !== BADGE_COUNTERS_VERSION) return;
-  const sameRuns = input.refereeReconciled
-    ? input.refereeDecisionRevision === decisionRevision
-    : excludedRuns.length === 0 && input.aux.playedDays.length > 0;
+  const covered = VOLUME_BADGES.every(
+    (slug) => (input.values[slug] ?? 0) >= (rebuilt.values[slug] ?? 0),
+  );
+  const sameRuns =
+    covered &&
+    (input.refereeReconciled
+      ? input.refereeDecisionRevision === decisionRevision
+      : excludedRuns.length === 0);
   if (!sameRuns && excludedRuns.length > 0) return;
   for (const slug of LOCAL_DAY_BADGES) {
     const kept = input.values[slug];

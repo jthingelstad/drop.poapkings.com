@@ -1033,11 +1033,46 @@ describe("recomputeCounters", () => {
     }
   });
 
+  it("a rebuild repairs a bag whose badge writes failed", () => {
+    // One live day stored; two later completions never reached the bag.
+    const days = ["2026-08-01", "2026-08-02", "2026-08-03"];
+    const stored = advanceBadges(emptyCounters(), {
+      mode: "surge",
+      score: 30_000,
+      answered: 15,
+      correctCards: [],
+      arena: 1,
+      completedAt: "2026-08-01T18:00:00.000Z",
+      localDay: "2026-08-01",
+      localHour: 13,
+      totalGames: 1,
+    }).counters;
+    stored.refereeReconciled = true;
+    stored.refereeDecisionRevision = 0;
+    const rebuilt = reconcileBadgeCounters(
+      stored,
+      days.map((day) => ({
+        mode: "surge" as const,
+        score: 30_000,
+        completedAt: `${day}T18:00:00.000Z`,
+      })),
+      {},
+      { totalGames: 3, xp: 45, heraldOpens: 1 },
+      [],
+      arenaForXp,
+      "2026-08-04T12:00:00.000Z",
+      0,
+    );
+    expect(stateOf(rebuilt, "daily-drop").value).toBe(3);
+    expect(rebuilt.aux.playedDays).toEqual(days);
+  });
+
   it("a rebuild never lowers Daily Drop to its UTC day count", () => {
     const stored = emptyCounters();
     stored.refereeReconciled = true;
     stored.refereeDecisionRevision = 0;
     stored.values["daily-drop"] = 3;
+    stored.values["surge-runner"] = 3;
     stored.earned["daily-drop"] = ["2026-08-03T18:00:00.000Z"];
     stored.aux.playedDays = ["2026-08-01", "2026-08-02", "2026-08-03"];
     // Aug 1 8pm Central and Aug 2 6pm Central share a UTC day.
