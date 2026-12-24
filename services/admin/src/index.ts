@@ -6,6 +6,10 @@ const host = process.env.DROP_ADMIN_HOST ?? "127.0.0.1";
 const port = Number(process.env.DROP_ADMIN_PORT ?? 8780);
 const allowedLogin =
   process.env.DROP_ADMIN_ALLOWED_LOGIN ?? "jthingelstad@github";
+const allowedHosts = (process.env.DROP_ADMIN_ALLOWED_HOSTS ?? "")
+  .split(",")
+  .map((entry) => entry.trim())
+  .filter(Boolean);
 const devBypassIdentity = process.env.DROP_ADMIN_DEV_BYPASS_IDENTITY === "1";
 
 if (host !== "127.0.0.1" && host !== "::1")
@@ -19,6 +23,7 @@ createAdminServer({
     new URL("../../../apps/admin/dist", import.meta.url),
   ),
   allowedLogin,
+  allowedHosts,
   devBypassIdentity,
 }).listen(port, host, () => {
   process.stdout.write(
