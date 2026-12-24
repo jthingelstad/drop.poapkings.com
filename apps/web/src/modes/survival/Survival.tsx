@@ -92,7 +92,7 @@ export default function Survival() {
 
   // Sudden death cannot pause — leaving the tab ends the run with the streak
   // intact rather than letting the clock burn while hidden.
-  useEndRunOnHide(stage.value === 'running', () => dieRef.current(current.value, undefined))
+  useEndRunOnHide(stage.value === 'running', () => endOnHide())
 
   // Per-card clock — drives the depleting bar and times you out. The window
   // shrinks as the streak grows, so deep runs end at the player's true speed
@@ -172,6 +172,25 @@ export default function Survival() {
       cardPhase.value = 'playing'
       runtime.emitCue('round-advance', { cardId: c.id })
     })
+  }
+
+  // Hidden in the beat after a correct answer, the card on screen is already
+  // cleared: a second entry for it is out of deck order and the server voids
+  // the whole run. The run ends on the card that was coming, or is a win when
+  // none is left.
+  function endOnHide() {
+    if (dead.current || won.current) return
+    if (cardPhase.value === 'correct') {
+      const next = gameRun.content?.[serverCardIndex.current]
+      if (!next) {
+        nextCard()
+        return
+      }
+      serverCardIndex.current += 1
+      current.value = next
+      cardStart.current = performance.now()
+    }
+    die(current.value, undefined)
   }
 
   // death by a wrong guess (picked set) or a timeout (picked undefined)
