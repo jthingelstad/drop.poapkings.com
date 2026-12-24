@@ -1368,6 +1368,24 @@ Resources:
           } else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {
             request.uri = uri + '/index.html';
           }
+          // An address the site does not have. S3 would answer it with raw
+          // XML and a 403; CustomErrorResponses would rewrite the API's JSON
+          // errors too. A test keeps the page list equal to the built pages.
+          if (requestClass(request.uri) === 'web-other' && /\/index\.html$/.test(request.uri)) {
+            return {
+              statusCode: 404,
+              statusDescription: 'Not Found',
+              headers: {
+                'content-type': { value: 'text/html; charset=utf-8' },
+                'cache-control': { value: 'no-store' }
+              },
+              body: '<!doctype html><html lang="en"><title>Page not found | Elixir Drop</title>' +
+                '<meta name="viewport" content="width=device-width">' +
+                '<meta name="robots" content="noindex">' +
+                '<style>body{margin:20vh auto;max-width:24em;padding:0 1em;text-align:center;font:18px/1.5 system-ui,sans-serif;color:#f7f4ff;background:#070610}a{color:#f5c84c}</style>' +
+                '<h1>Nothing here</h1><p>That page does not exist. <a href="/">Play Elixir Drop</a></p></html>'
+            };
+          }
           return request;
         }
 
