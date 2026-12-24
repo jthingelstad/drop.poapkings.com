@@ -37,6 +37,12 @@ export interface FailureReportControl {
 
 export const recordingNotice = signal<RecordingNotice>({ state: 'idle' })
 
+// The finished game is not settled yet: it is being recorded, or it failed and
+// the notice holds the only way to send it again.
+export function recordingBlocksPlay(notice: RecordingNotice = recordingNotice.value): boolean {
+  return notice.state === 'saving' || notice.state === 'error'
+}
+
 // The server run id of the last RECORDED run — the only thing that can be
 // shared, because a permalink needs a server record to point at. Offline,
 // guest, and practice runs never set it, which is what makes the summary's
@@ -299,6 +305,14 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
     return false
   }, [prepare])
 
+  // Let go of a settled run, and only that one. The player may have started the
+  // next game while this answer was on its way: clearing whatever is held then
+  // left the next game with no run to record.
+  function release(active: StartedRun): void {
+    if (run.current === active) run.current = null
+    if (pendingCompletion.current?.run === active) pendingCompletion.current = null
+  }
+
   async function submitCompletion(
     active: StartedRun,
     transcript: Record<string, unknown>,
@@ -308,8 +322,7 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
     // A locally dealt session has no server run to complete. Nothing is sent or
     // queued, and reconnecting cannot promote it into an official result.
     if (isOfflineRun(active)) {
-      run.current = null
-      pendingCompletion.current = null
+      release(active)
       setRecordingNotice({ state: 'saved', message: 'Offline run complete — not saved' })
       onUnrecorded?.()
       return
@@ -338,8 +351,7 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
       }
       const runExpired = runTokenRejected || (error instanceof ApiError && error.status === 410)
       if (runExpired || (error instanceof ApiError && [400, 403, 404, 409].includes(error.status))) {
-        pendingCompletion.current = null
-        run.current = null
+        release(active)
         console.warn('Online run completion could not be verified', {
           mode,
           runId: active.runId,
@@ -383,7 +395,8 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
         action: () => {
           reportRetryableFailure()
           const pending = pendingCompletion.current
-          if (pending) void submitCompletion(pending.run, pending.transcript, pending.onRecorded, pending.onUnrecorded)
+          if (pending?.run === active)
+            void submitCompletion(pending.run, pending.transcript, pending.onRecorded, pending.onUnrecorded)
         }
       })
       return
@@ -405,8 +418,7 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
           error: error instanceof Error ? error.name : 'unknown'
         })
       }
-      run.current = null
-      pendingCompletion.current = null
+      release(active)
       setRecordingNotice({
         state: 'saved',
         message: !isRecordedMode(result.mode)
@@ -427,8 +439,7 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
     // before applying any optional browser projections: local storage, badge
     // state, or a mode callback must never turn a recorded game back into a
     // retryable API failure.
-    run.current = null
-    pendingCompletion.current = null
+    release(active)
     recordedRunId.value = isRecordedMode(result.mode) ? result.runId : null
     recordedRunCompletedAt.value = isRecordedMode(result.mode) ? result.completedAt : null
     earnedBadges.value = result.earnedBadges ?? []

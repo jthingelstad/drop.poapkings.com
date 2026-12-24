@@ -43,6 +43,7 @@ import { preloadImages } from '../../src/lib/preload'
 import { track } from '../../src/lib/analytics'
 import { useGameRuntime } from '../../src/lib/use-game-runtime'
 import { GAME_MODES, runReference, type GameMode } from '@elixir-drop/contracts'
+import Summary from '../../src/components/Summary'
 import {
   offlineRunMode,
   recordedRunId,
@@ -528,6 +529,69 @@ describe('useGameRun', () => {
     })
     expect(fresh).toBe(false)
     expect(startRun).toHaveBeenCalledTimes(2)
+  })
+
+  // Space deals the next game from the summary. The recording notice covers the
+  // page but not the keyboard, so a replay used to drop the unrecorded game.
+  it('Space on the summary waits while the finished game is saving or needs a retry', () => {
+    const onReplay = vi.fn()
+    const host = makeHost()
+    void act(() =>
+      render(
+        <Summary
+          eyebrow="Surge"
+          headline="1.0s"
+          insights={{ accuracyPct: 100, weakest: [], hasTiming: false } as never}
+          share={{ mode: 'surge', score: '1.0s' } as never}
+          onReplay={onReplay}
+          onHome={() => {}}
+        />,
+        host
+      )
+    )
+    const space = () =>
+      void act(() => {
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true }))
+      })
+    recordingNotice.value = { state: 'saving', message: 'Recording your game…' }
+    space()
+    recordingNotice.value = {
+      state: 'error',
+      message: 'Not recorded yet',
+      detail: '',
+      actionLabel: 'Retry recording',
+      action: () => {}
+    }
+    space()
+    expect(onReplay).not.toHaveBeenCalled()
+    recordingNotice.value = { state: 'saved', message: 'Game recorded' }
+    space()
+    expect(onReplay).toHaveBeenCalledTimes(1)
+  })
+
+  it('a late answer for one game leaves the next game its own run', async () => {
+    vi.mocked(startRun)
+      .mockResolvedValueOnce(startedRun({ runId: 'run-1', runToken: 'token-1' }) as never)
+      .mockResolvedValueOnce(startedRun({ runId: 'run-2', runToken: 'token-2' }) as never)
+    let answer: (value: never) => void = () => {}
+    vi.mocked(completeRun)
+      .mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)) as never)
+      .mockResolvedValueOnce({ ...acceptedResult('surge', 3_000), runId: 'run-2' } as never)
+    const { api } = mountRun()
+    await flush()
+    let first: Promise<void> | undefined
+    await act(async () => {
+      first = api().complete({ answers: [1] })
+      await api().prepare()
+    })
+    await act(async () => {
+      answer(acceptedResult('surge', 4_000) as never)
+      await first
+    })
+    await act(async () => {
+      await api().complete({ answers: [2] })
+    })
+    expect(vi.mocked(completeRun).mock.calls.map((call) => call[0])).toEqual(['token-1', 'token-2'])
   })
 
   it('complete() on a guest run reports saved and never applies account progress', async () => {
