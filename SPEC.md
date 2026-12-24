@@ -583,7 +583,9 @@ retired, incomparable formats. Daily Drop advances once on each recorded local
 calendar day in any mode, including Practice; days need not be consecutive and
 multiple runs on one day count once. Guest and offline play remain outside every
 badge. Legacy history has no timezone, so a rebuild uses its UTC completion date
-for those rows and local days for live completions. Counter version 6 rebuilds
+for those rows and local days for live completions. A bag built live keeps its
+local days through a rebuild (Daily Drop, Marathon), and Night Shift is never
+judged from a UTC time. Counter version 6 rebuilds
 that distinct-day count from history, settles the 2026-08-16 play-test ladders,
 and preserves forward-only state such as Podium, Reps, Clean Sweep, and hidden
 badges. Counter version 7 re-settles the August 20 prismatic targets and rebuilds

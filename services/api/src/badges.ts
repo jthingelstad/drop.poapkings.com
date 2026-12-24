@@ -605,8 +605,6 @@ export function recomputeCounters(
     }
     if (run.mode === "practice") bump(values, "reps", run.answerCount ?? 0);
     if (!aux.modes.includes(run.mode)) aux.modes.push(run.mode);
-    const stamp = new Date(run.completedAt);
-    if (stamp.getUTCHours() < 5) raise(values, "night-shift", 1);
     foldDay(aux, values, run.completedAt.slice(0, 10));
   }
 
@@ -638,12 +636,46 @@ const FORWARD_ONLY_BADGES = [
   "battle-tag",
   "clean-sweep",
   "podium",
+  "night-shift",
   "photo-finish",
   "full-cup",
   "zero-hesitation",
   "comeback",
   "cold-open",
 ] as const;
+
+const LOCAL_DAY_BADGES = ["daily-drop", "marathon"] as const;
+
+// A live completion counts the player's own calendar day; history keeps only
+// the UTC instant. A bag built live therefore knows its days better than any
+// rebuild, so a rebuild keeps them while the runs they count are unchanged,
+// and never lowers them unless a run is excluded.
+function keepLocalDays(
+  input: BadgeCounters,
+  rebuilt: BadgeCounters,
+  excludedRuns: ExcludedBadgeRun[],
+  decisionRevision: number | undefined,
+): void {
+  if (input.version !== BADGE_COUNTERS_VERSION) return;
+  const sameRuns = input.refereeReconciled
+    ? input.refereeDecisionRevision === decisionRevision
+    : excludedRuns.length === 0 && input.aux.playedDays.length > 0;
+  if (!sameRuns && excludedRuns.length > 0) return;
+  for (const slug of LOCAL_DAY_BADGES) {
+    const kept = input.values[slug];
+    if (kept === undefined) continue;
+    if (!sameRuns && kept < (rebuilt.values[slug] ?? 0)) continue;
+    rebuilt.values[slug] = kept;
+    rebuilt.earned[slug] = [...(input.earned[slug] ?? [])];
+    if (slug === "daily-drop")
+      rebuilt.aux.playedDays = [...input.aux.playedDays];
+    else {
+      rebuilt.aux.dayRuns = input.aux.dayRuns;
+      if (input.aux.lastDay !== undefined)
+        rebuilt.aux.lastDay = input.aux.lastDay;
+    }
+  }
+}
 
 export interface ExcludedBadgeRun {
   runId: string;
@@ -710,6 +742,7 @@ export function reconcileBadgeCounters(
   );
 
   if (input) {
+    keepLocalDays(input, counters, excludedRuns, refereeDecisionRevision);
     const forwardOnly = new Set<string>(FORWARD_ONLY_BADGES);
     const forwardValues = { ...input.values };
     const forwardRunsAtRung = Object.fromEntries(
@@ -760,7 +793,7 @@ export function reconcileBadgeCounters(
       if (forwardOnly.has(slug)) {
         // Profile-backed Battle Tag, Practice-only Clean Sweep, and
         // season-finalized Podium are not earned by an excludable ranked run.
-        // The five run moments carry the exact completion stamp, so remove them
+        // The six run moments carry the exact completion stamp, so remove them
         // only when that earning run was excluded.
         const removed = previousStamps.filter((stamp) =>
           excludedStamps.has(stamp),

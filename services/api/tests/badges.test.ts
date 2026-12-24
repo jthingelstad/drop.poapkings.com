@@ -980,6 +980,92 @@ describe("recomputeCounters", () => {
       expect(migrated.earned[badge.slug]).toBeUndefined();
   });
 
+  it("a rebuild keeps local-time badges a live run earned", () => {
+    // 1:10am and then 8:10pm Central on Aug 1: one local day, two UTC days.
+    const night = "2026-08-01T06:10:00.000Z";
+    const evening = "2026-08-02T01:10:00.000Z";
+    const base = {
+      mode: "surge" as const,
+      score: 30_000,
+      answered: 15,
+      correctCards: [],
+      arena: 1,
+      localDay: "2026-08-01",
+    };
+    const first = advanceBadges(emptyCounters(), {
+      ...base,
+      completedAt: night,
+      totalGames: 1,
+      localHour: 1,
+    }).counters;
+    const live = advanceBadges(first, {
+      ...base,
+      completedAt: evening,
+      totalGames: 2,
+      localHour: 20,
+    }).counters;
+    const runs = [night, evening].map((completedAt, index) => ({
+      runId: `run-${index}`,
+      mode: "surge" as const,
+      score: 30_000,
+      completedAt,
+      answerCount: 15,
+    }));
+    const rebuild = (stored: typeof live, heraldOpens: number) =>
+      reconcileBadgeCounters(
+        stored,
+        runs,
+        {},
+        { totalGames: 2, xp: 30, heraldOpens },
+        [],
+        arenaForXp,
+        "2026-08-03T12:00:00.000Z",
+        0,
+      );
+    // The first profile read of a new account, then one a shared run caused.
+    const firstRead = rebuild(live, 0);
+    for (const counters of [firstRead, rebuild(firstRead, 1)]) {
+      expect(counters.earned["night-shift"]).toEqual([night]);
+      expect(stateOf(counters, "night-shift").value).toBe(1);
+      expect(stateOf(counters, "daily-drop").value).toBe(1);
+      expect(stateOf(counters, "marathon").value).toBe(2);
+      expect(counters.aux.playedDays).toEqual(["2026-08-01"]);
+    }
+  });
+
+  it("a rebuild never lowers Daily Drop to its UTC day count", () => {
+    const stored = emptyCounters();
+    stored.refereeReconciled = true;
+    stored.refereeDecisionRevision = 0;
+    stored.values["daily-drop"] = 3;
+    stored.earned["daily-drop"] = ["2026-08-03T18:00:00.000Z"];
+    stored.aux.playedDays = ["2026-08-01", "2026-08-02", "2026-08-03"];
+    // Aug 1 8pm Central and Aug 2 6pm Central share a UTC day.
+    const runs = [
+      "2026-08-02T01:00:00.000Z",
+      "2026-08-02T23:00:00.000Z",
+      "2026-08-03T18:00:00.000Z",
+    ].map((completedAt) => ({
+      mode: "surge" as const,
+      score: 30_000,
+      completedAt,
+    }));
+    for (const revision of [0, 1]) {
+      const rebuilt = reconcileBadgeCounters(
+        stored,
+        runs,
+        {},
+        { totalGames: 3, xp: 45 },
+        [],
+        arenaForXp,
+        "2026-08-04T12:00:00.000Z",
+        revision,
+      );
+      expect(stateOf(rebuilt, "daily-drop").value).toBe(3);
+      expect(rebuilt.earned["daily-drop"]).toEqual(stored.earned["daily-drop"]);
+    }
+  });
+
   it("leaves the transcript-derived badges at zero — they are forward-only", () => {
     const counters = recomputeCounters(
       history,
@@ -992,6 +1078,7 @@ describe("recomputeCounters", () => {
       "reps",
       "clean-sweep",
       "podium",
+      "night-shift",
       "photo-finish",
       "full-cup",
       "zero-hesitation",
