@@ -45,11 +45,16 @@ test.describe('mobile timed-mode controls', () => {
       return {
         lowestKey: Math.max(...[...element.querySelectorAll('button')].map(bottom)),
         viewport: window.innerHeight,
+        width: window.innerWidth,
+        shell: document.querySelector('.ed-desktop') ? 'desktop' : 'mobile',
         card: bottom(document.querySelector('.pcard')),
         game: bottom(document.querySelector('.ed-game'))
       }
     })
-    // Name the numbers: this failed once in Firefox (2026-12-22) saying only "false".
+    // Name the numbers: this failed once in Firefox (2026-12-22) saying only
+    // "false". The width and the shell say whether the page loaded at the
+    // wrong size, which the heights alone cannot: the app chooses its shell
+    // once, from the width at load (use-layout.ts).
     expect(layout.lowestKey, JSON.stringify(layout)).toBeLessThanOrEqual(layout.viewport + 1)
   })
 
