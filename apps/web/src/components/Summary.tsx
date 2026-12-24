@@ -8,7 +8,8 @@ import {
   earnedXpAwards,
   offlineRunMode,
   recordedRunCompletedAt,
-  recordedRunId
+  recordedRunId,
+  recordingBlocksPlay
 } from '../lib/use-game-run'
 import type { Card } from '../types'
 import { CardName, ElixirCostBadge } from './CardChrome'
@@ -107,6 +108,10 @@ export default function Summary({
   useGameKeys((event) => {
     if (!isSpaceKey(event) || isInteractiveKeyTarget(event.target)) return
     event.preventDefault()
+    // The recording notice covers the page but not the keyboard. A replay here
+    // drops the finished game while it is still being recorded, or while it
+    // waits on Retry.
+    if (recordingBlocksPlay()) return
     onReplay()
   })
 

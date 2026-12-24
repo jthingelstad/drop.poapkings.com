@@ -1,4 +1,4 @@
-import { recordingNotice } from '../lib/use-game-run'
+import { recordingBlocksPlay, recordingNotice } from '../lib/use-game-run'
 import { useEffect, useState } from 'preact/hooks'
 import Icon from './Icon'
 
@@ -11,7 +11,7 @@ export default function RunRecordingNotice() {
 
   if (notice.state === 'idle') return null
 
-  const blocking = notice.state === 'saving' || notice.state === 'error'
+  const blocking = recordingBlocksPlay(notice)
   return (
     <div
       class={`run-recording${blocking ? ' run-recording--blocking' : ''}`}
