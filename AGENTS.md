@@ -5,8 +5,8 @@ itself: golden rules, architecture, and product decisions. Read this, then the d
 it points you to for your task. Operating the live game (health, cards, seasons,
 Fair Play, player Updates, player reports) is `docs/OPERATIONS.md`.
 
-Maintainer sessions on Jamie's machine follow `../AGENTS.md` for sessions,
-worktrees and the agent team.
+Maintainer sessions on Jamie's machine follow `../AGENTS.md` for sessions
+and worktrees.
 
 `CLAUDE.md` is a symlink to this file — Claude Code and Codex read the same
 instructions. Do not fork them.
@@ -16,8 +16,10 @@ instructions. Do not fork them.
 Elixir Drop is a public web **game** for learning Clash Royale elixir costs, run by
 the POAP KINGS. A Preact SPA deploys through **CloudFront** from private S3 at
 `drop.poapkings.com`; a **TypeScript Lambda Web Function** + one **DynamoDB** table back the
-player API; **Elixir MCP** is the only sanctioned source of Clash Royale data
-(the fixed-IP CR API bridge was retired 2026-09-06 — see golden rule 2).
+player API. Card data is the committed snapshot, refreshed by one host-only
+script; **Elixir** signs people in and receives verified players' finished
+games, and nothing else (the fixed-IP CR API bridge was retired 2026-09-06 —
+see golden rules 2 and 3).
 
 ## Doc map — the canonical one (read for your task)
 
@@ -49,7 +51,7 @@ Every other doc points back here instead of keeping its own copy of this list.
    and `infra` owns cloud definitions. Do
    not import service implementation files directly across those boundaries.
 2. **Drop never calls the Clash Royale API.** Not the browser, not Lambda, not
-   any script, and **talks to Elixir only to sign people in** (Jamie,
+   any deployed script (the one host-only card refresh is rule 3), and **talks to Elixir only to sign people in** (Jamie,
    2026-11-13: "The only thing that I have a strong opinion on is that Elixir
    Drop uses Elixir authentication"; the point is that Drop never slows Elixir
    down). The per-game SQS handoff is asynchronous (Jamie, 2026-11-18). Sign in with Elixir (`services/api/src/elixir-oauth.ts`) is
@@ -487,8 +489,9 @@ production run. A successful exact-head validation triggers
   retry and longer confirmation queue. Keep this distinct from the long-term
   weakness weighting.
 - **`apps/web/src/lib/mode-insights.ts`** — mode-specific summary lines (Trade).
-- **Modes** in `apps/web/src/modes/`. The six shipped, routed modes are `surge`,
-  `practice`, `higher-lower`, `trade`, `survival`, and `rain`. Practice is an
+- **Modes** in `apps/web/src/modes/`. The seven shipped, routed modes are `surge`,
+  `practice`, `higher-lower`, `trade`, `survival`, `rain`, and `exact-ten`
+  (an untimed puzzle beside Practice, `GAMES.md`). Practice is an
   endless, unranked drill that touches no competitive performance surface
   (`ranked: false` at /runs/start; completeRun skips the leaderboard GSI and
   personal-best record). Signed-in online Practice still awards one Player XP

@@ -1,8 +1,8 @@
 // Sign in WITH Elixir: Drop as an OAuth client at Elixir's door.
 //
-// This is a different seam from services/api/src/elixir-mcp.ts, which is
-// Drop the INTEGRATION reading the record with its own key. Here the person
-// signs in to Elixir and Drop holds their token for the length of one
+// It is Drop's only HTTP seam to Elixir: the integration client that read the
+// record with Drop's own key (elixir-mcp.ts) was retired on 2026-11-13. Here
+// the person signs in to Elixir and Drop holds their token for the length of one
 // callback: long enough to learn which players are theirs (`GET
 // /api/v1/me`) and who they are (`/oauth/userinfo`, scope account:email).
 // Drop only reads: it authenticates the person and learns their verified
