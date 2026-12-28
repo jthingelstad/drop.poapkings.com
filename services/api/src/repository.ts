@@ -1813,7 +1813,9 @@ export class Repository {
       );
       for (const item of result.Items ?? []) {
         const key = { pk: String(item.pk), sk: String(item.sk) };
-        keys.set(`${key.pk}\0${key.sk}`, key);
+        // The profile shares this partition and is deleted last, below.
+        if (key.sk !== profileKey(sub).sk)
+          keys.set(`${key.pk}\0${key.sk}`, key);
         if (typeof item.runId === "string") {
           runIds.add(item.runId);
           const runKey = { pk: `RUN#${item.runId}`, sk: "RUN" };
