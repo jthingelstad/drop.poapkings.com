@@ -1519,6 +1519,7 @@ describe("repository DynamoDB requests", () => {
       })
       .mockResolvedValueOnce({
         Items: [
+          { pk: "PLAYER#player-sub", sk: "PROFILE" },
           {
             pk: "PLAYER#player-sub",
             sk: "RUN#2026-07-18T12:00:00.000Z#run-1",
@@ -1580,6 +1581,10 @@ describe("repository DynamoDB requests", () => {
       ]),
     );
     expect(JSON.stringify(batch)).not.toContain('"pk":"GLOBAL"');
+    // The partition query returns the profile too; the sweep leaves it.
+    expect(batch).not.toContainEqual({
+      DeleteRequest: { Key: { pk: "PLAYER#player-sub", sk: "PROFILE" } },
+    });
     // The privacy page promises deletion removes CR-derived data too.
     const snapshotDelete = send.mock.calls[5]?.[0].input;
     expect(snapshotDelete.Key).toEqual({

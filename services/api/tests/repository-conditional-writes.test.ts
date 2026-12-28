@@ -1122,12 +1122,12 @@ describe("repository conditional writes", () => {
     send
       .mockResolvedValueOnce({ Item: { totalGames: 3, playerTag: undefined } })
       .mockResolvedValueOnce({
-        Items: [{ pk: "PLAYER#sub", sk: "PROFILE" }],
+        Items: [{ pk: "PLAYER#sub", sk: "GAME#recall" }],
       })
       .mockResolvedValueOnce({
         UnprocessedItems: {
           "test-table": [
-            { DeleteRequest: { Key: { pk: "PLAYER#sub", sk: "PROFILE" } } },
+            { DeleteRequest: { Key: { pk: "PLAYER#sub", sk: "GAME#recall" } } },
           ],
         },
       })
@@ -1146,11 +1146,13 @@ describe("repository conditional writes", () => {
   it("refuses to report a half-finished deletion as done", async () => {
     send
       .mockResolvedValueOnce({ Item: { totalGames: 3 } })
-      .mockResolvedValueOnce({ Items: [{ pk: "PLAYER#sub", sk: "PROFILE" }] })
+      .mockResolvedValueOnce({
+        Items: [{ pk: "PLAYER#sub", sk: "GAME#recall" }],
+      })
       .mockResolvedValue({
         UnprocessedItems: {
           "test-table": [
-            { DeleteRequest: { Key: { pk: "PLAYER#sub", sk: "PROFILE" } } },
+            { DeleteRequest: { Key: { pk: "PLAYER#sub", sk: "GAME#recall" } } },
           ],
         },
       });
