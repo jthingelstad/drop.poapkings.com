@@ -84,7 +84,7 @@ export default function Summary({
   const visiblePbCallout = offline ? undefined : pbCallout
 
   const stateLine = offline
-    ? 'The run happened and your device remembers it. The board never saw it, so nothing moved.'
+    ? "You played this one offline, so it won't count on the leaderboards or toward badges."
     : null
 
   // "Missed this round" and "Slowest reads" are one taxonomy of the same thing:

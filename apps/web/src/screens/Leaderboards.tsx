@@ -516,7 +516,7 @@ export default function Leaderboards() {
                     }
                     line={
                       offline.value
-                        ? 'Reconnect to see the standings — every game still plays offline.'
+                        ? 'Reconnect to see the standings. Every game still plays offline.'
                         : isClan
                           ? 'First clan run takes the crown.'
                           : 'First run on this board takes the crown.'

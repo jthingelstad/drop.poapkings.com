@@ -340,7 +340,7 @@ function LogScope({ playerId }: { playerId: string }) {
           heading={flaggedOnly.value ? 'No excluded games' : 'Nothing played yet'}
           line={
             flaggedOnly.value
-              ? 'A game a person removed from the boards would show up here.'
+              ? "If one of your games is taken off the boards, you'll see it here."
               : 'Your finished games land here, newest first.'
           }
           actionLabel={flaggedOnly.value ? 'Show all games' : 'Play Surge'}
@@ -551,7 +551,7 @@ function SettingsScope() {
 
       <PlayerPreferences />
 
-      <p class="ed-settings__note">Preferences are per-device and never sync.</p>
+      <p class="ed-settings__note">These settings only apply on this device.</p>
     </section>
   )
 }

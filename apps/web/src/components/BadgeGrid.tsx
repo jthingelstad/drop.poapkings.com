@@ -107,7 +107,7 @@ export function BadgeSheet({
           progress. It also never exposes a "3 of 7 found" count, which would
           turn discovery into a checklist and make players feel behind. */}
       {badge.concealed ? (
-        <span class="ed-badges__sheet-req">Secret badge — earn it to reveal how.</span>
+        <span class="ed-badges__sheet-req">Secret badge. Earn it to reveal how.</span>
       ) : (
         <>
           {definition.requirement && <span class="ed-badges__sheet-req">{definition.requirement}</span>}

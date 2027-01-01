@@ -16,7 +16,7 @@ export const GAME_CATALOG = [
     name: 'Practice',
     icon: '🎯',
     art: '/assets/modes/practice-192.png',
-    description: 'Learn elixir costs at your own pace — no clock, no rankings.',
+    description: 'Learn elixir costs at your own pace, with no clock and no rankings.',
     unranked: true
   },
   {
@@ -25,7 +25,7 @@ export const GAME_CATALOG = [
     name: 'Higher / Lower',
     icon: '⚖️',
     art: '/assets/modes/higher-lower-192.png',
-    description: 'Two cards — which one costs more? 3 lives.'
+    description: 'Two cards. Which one costs more? 3 lives.'
   },
   {
     mode: 'trade',
@@ -41,7 +41,7 @@ export const GAME_CATALOG = [
     name: 'Survival',
     icon: '💀',
     art: '/assets/modes/survival-192.png',
-    description: 'Sudden death — one miss ends the run.'
+    description: 'Sudden death: one miss ends the run.'
   },
   {
     mode: 'rain',
@@ -49,6 +49,6 @@ export const GAME_CATALOG = [
     name: 'Rain',
     icon: '🌧️',
     art: '/assets/modes/rain-192.png',
-    description: 'Cards fall from the sky — clear each cost before it lands. 3 lives.'
+    description: 'Cards fall from the sky. Clear each cost before it lands. 3 lives.'
   }
 ] as const

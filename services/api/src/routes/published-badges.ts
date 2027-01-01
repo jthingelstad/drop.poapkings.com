@@ -105,7 +105,7 @@ function publishedResponse(share: PublishedBadgeShareItem, appUrl: string) {
 export function badgeShareImageAlt(share: PublishedBadgeShareItem): string {
   const rung = share.rungIndex + 1;
   const requirement = share.badge.requirement
-    ? ` The milestone recognizes ${share.badge.requirement.toLowerCase()}.`
+    ? ` What it counts: ${share.badge.requirement.toLowerCase()}.`
     : "";
   return `${share.player.publicName} earned the ${share.badge.name} badge at the ${share.badge.chip} milestone, rung ${rung} of ${share.badge.rungCount}.${requirement}`;
 }
@@ -141,7 +141,7 @@ export function renderPublishedBadgePage(
 ): string {
   const rung = share.rungIndex + 1;
   const limited = BADGE_BY_SLUG.get(share.slug)?.limited === true;
-  const title = `${share.player.publicName} earned ${share.badge.name} — ${share.badge.chip} | Elixir Drop`;
+  const title = `${share.player.publicName} earned ${share.badge.name}: ${share.badge.chip} | Elixir Drop`;
   const description = limited
     ? `${share.player.publicName} earned the limited ${share.badge.name} community badge in Elixir Drop.`
     : `${share.player.publicName} reached rung ${rung} of ${share.badge.rungCount} in ${share.badge.name}. Can you earn yours?`;

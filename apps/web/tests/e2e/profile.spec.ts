@@ -241,7 +241,7 @@ test('the Settings scope persists input and motion preferences across reload', a
   await expect(page.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByRole('button', { name: '4 choices' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('html')).toHaveClass(/reduce-motion/)
-  await expect(page.locator('.ed-settings__note')).toContainText('per-device and never sync')
+  await expect(page.locator('.ed-settings__note')).toContainText('only apply on this device')
 })
 
 test('unsupported routes and invalid Profile flow queries return to canonical navigation', async ({
@@ -522,7 +522,7 @@ test('opening a badge on the Ladder uses a focused modal with the rung ladder', 
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Cold Open' }).click()
   const lockedSecret = page.getByRole('dialog', { name: 'Cold Open' })
-  await expect(lockedSecret).toContainText('Secret badge — earn it to reveal how.')
+  await expect(lockedSecret).toContainText('Secret badge. Earn it to reveal how.')
   await expect(lockedSecret).not.toContainText('new all-time best')
 })
 

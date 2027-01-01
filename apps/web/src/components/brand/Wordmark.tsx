@@ -22,7 +22,7 @@ export default function Wordmark({ className, onLogoTap }: { className?: string;
           target="_blank"
           rel="noopener noreferrer"
           class="ed-wordmark"
-          aria-label="Elixir Drop — Run by POAP KINGS"
+          aria-label="Elixir Drop, run by POAP KINGS"
         >
           ELIXIR&nbsp;DROP
         </a>

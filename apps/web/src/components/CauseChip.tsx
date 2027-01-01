@@ -14,7 +14,7 @@ export default function CauseChip({ onClick }: CauseChipProps = {}) {
   if (!cause) return null
   if (onClick && cause === 'GUEST') {
     return (
-      <button type="button" class="ed-cause ed-cause--button" aria-label="Guest — open You" onClick={onClick}>
+      <button type="button" class="ed-cause ed-cause--button" aria-label="Guest, open You" onClick={onClick}>
         {cause}
       </button>
     )

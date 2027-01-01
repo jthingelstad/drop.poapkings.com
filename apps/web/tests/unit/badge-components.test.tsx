@@ -219,7 +219,7 @@ describe('BadgeGrid', () => {
 
     await click(buttonNamed('Night Shift'))
     expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Night Shift')
-    expect(host.textContent).toContain('Secret badge — earn it to reveal how.')
+    expect(host.textContent).toContain('Secret badge. Earn it to reveal how.')
     expect(host.textContent).not.toContain('between midnight and 5:00 a.m.')
     expect(host.querySelector('[role="progressbar"]')).toBeNull()
     await click(buttonNamed('Close'))
@@ -236,7 +236,7 @@ describe('BadgeGrid', () => {
     await click(buttonNamed('1, Night Shift'))
     expect(host.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe('Night Shift')
     expect(host.textContent).toContain('Earned by completing a game between midnight and 5:00 a.m. local time.')
-    expect(host.textContent).not.toContain('Secret badge — earn it to reveal how.')
+    expect(host.textContent).not.toContain('Secret badge. Earn it to reveal how.')
     expect(host.querySelector('.ed-badges__milestone')).toBeNull()
     expect(host.querySelector('.ed-badges__rungs')).toBeNull()
     expect(host.querySelector('[role="progressbar"]')).toBeNull()

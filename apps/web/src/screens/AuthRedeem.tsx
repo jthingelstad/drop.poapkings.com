@@ -57,7 +57,7 @@ export default function AuthRedeem() {
         {token && !error.value && (
           <>
             <p class="lede">
-              {viaElixir ? 'Elixir vouched for you. One moment.' : 'One tap to finish signing in to Elixir Drop.'}
+              {viaElixir ? 'This should only take a moment.' : 'One tap to finish signing in to Elixir Drop.'}
             </p>
             <button class="btn btn--gold" disabled={redeeming.value} onClick={() => void redeem()}>
               {redeeming.value ? 'Signing you in…' : 'Continue to Drop'}

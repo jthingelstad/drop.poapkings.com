@@ -75,9 +75,9 @@ export default function DesktopAside() {
           <span class="ed-rail-block__title">Live · recent runs</span>
         </div>
         <div class="ed-rail-live">
-          {disconnected && <div class="ed-rail-empty">Offline — reconnect for recent runs.</div>}
+          {disconnected && <div class="ed-rail-empty">Offline. Reconnect for recent runs.</div>}
           {!disconnected && feed === null && <div class="ed-rail-empty">Loading…</div>}
-          {!disconnected && feed?.length === 0 && <div class="ed-rail-empty">No recent runs yet — be the first.</div>}
+          {!disconnected && feed?.length === 0 && <div class="ed-rail-empty">No recent runs yet. Be the first.</div>}
           {!disconnected &&
             feed?.slice(0, FEED_ROWS).map((a, i) => (
               <button

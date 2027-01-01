@@ -93,7 +93,7 @@ test('offline keeps the same nav and names the cause on the page it stays on', a
   await expect(page.locator('.ed-xp--stale')).toContainText('Reconnect to load the daily detail')
 
   if (!isMobile) {
-    await expect(page.locator('.ed-rail-live')).toHaveText('Offline — reconnect for recent runs.')
+    await expect(page.locator('.ed-rail-live')).toHaveText('Offline. Reconnect for recent runs.')
   }
 
   // Reconnecting clears the cause chip; the same nav was there throughout.
@@ -255,7 +255,7 @@ test('an offline ranked completion stays out of records and progression', async 
   await page.goto('/#/surge')
   await completeSurge(page)
 
-  await expect(page.locator('.ed-sum__state')).toContainText('The board never saw it, so nothing moved')
+  await expect(page.locator('.ed-sum__state')).toContainText("won't count on the leaderboards or toward badges")
   // Offline suppresses the "what changed" ledger (no PB, no rungs) entirely.
   await expect(page.locator('.ed-sum__changed')).toHaveCount(0)
   await expect(page.locator('.signin-save')).toHaveCount(0)

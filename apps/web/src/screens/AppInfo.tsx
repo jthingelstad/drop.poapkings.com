@@ -251,8 +251,8 @@ export default function AppInfo() {
         </div>
         <code class="ed-appinfo__endpoint">{connection?.endpoint ?? 'Resolving endpoint…'}</code>
         <p>
-          This round trip affects game preparation and submission—not the in-game clock, which starts only after your
-          challenge is ready.
+          This is how long Drop takes to answer. It doesn't slow your game clock, which starts once your challenge is
+          ready.
         </p>
       </section>
 

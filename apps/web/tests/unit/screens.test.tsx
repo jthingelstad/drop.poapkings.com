@@ -736,7 +736,7 @@ describe('Home', () => {
     // The nav never renames; the header shortcut names the state instead and
     // mirrors the signed-in avatar's route to You.
     expect(html).toContain('GUEST')
-    expect(html).toContain('aria-label="Guest — open You"')
+    expect(html).toContain('aria-label="Guest, open You"')
     expect(html).toContain('ed-cause--button')
     expect(html).not.toContain('ed-hero-carousel__xp')
     // Every mode appears — the featured one in the hero, the rest as rows.
@@ -834,7 +834,7 @@ describe('Home', () => {
     expect(html).not.toContain('ed-idchip')
     expect(html).toContain('ed-hero-carousel__xp')
     expect(html).toContain('480 XP')
-    expect(html).toContain('aria-label="Bob — 480 XP — open You"')
+    expect(html).toContain('aria-label="Bob, 480 XP, open You"')
   })
 
   it('shows the prominent install banner while installable and undismissed', async () => {

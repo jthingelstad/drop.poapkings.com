@@ -159,7 +159,7 @@ test('desktop keeps Player XP and the profile shortcut in the left rail', async 
   await page.goto('/')
 
   const rail = page.locator('.ed-desktop__rail')
-  const profile = rail.getByRole('button', { name: 'Knight Main — 480 XP — open You' })
+  const profile = rail.getByRole('button', { name: 'Knight Main, 480 XP, open You' })
   await expect(profile.locator('.ed-desktop__xp')).toHaveText('480 XP')
   await expect(profile.locator('.player-avatar')).toBeVisible()
 
@@ -399,7 +399,7 @@ test.describe('mobile primary navigation', () => {
   test('shows Player XP to the left of the signed-in profile avatar', async ({ page }) => {
     await page.goto('/')
 
-    const profile = page.getByRole('button', { name: 'Knight Main — 480 XP — open You' })
+    const profile = page.getByRole('button', { name: 'Knight Main, 480 XP, open You' })
     const xp = profile.locator('.ed-hero-carousel__xp')
     const avatar = profile.locator('.player-avatar')
     await expect(xp).toHaveText('480 XP')
@@ -418,7 +418,7 @@ test.describe('mobile primary navigation', () => {
   test('puts the signed-out Guest shortcut in the avatar slot and opens You', async ({ page }) => {
     await useSignedOutState(page)
 
-    const guest = page.getByRole('button', { name: 'Guest — open You' })
+    const guest = page.getByRole('button', { name: 'Guest, open You' })
     await expect(guest).toHaveText('GUEST')
     const bounds = await guest.boundingBox()
     const topbarBounds = await page.locator('.ed-hero-carousel__topbar').boundingBox()

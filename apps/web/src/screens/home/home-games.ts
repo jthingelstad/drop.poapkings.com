@@ -29,7 +29,7 @@ export const ALL_GAMES: HomeGame[] = [
   {
     key: 'higher-lower',
     name: 'Higher / Lower',
-    desc: 'Two cards, one call — which costs more elixir? 3 lives, and the clock tightens.',
+    desc: 'Two cards, one call: which costs more elixir? 3 lives, and the clock tightens.',
     path: '/higher-lower',
     mode: 'higher-lower'
   },
@@ -43,7 +43,7 @@ export const ALL_GAMES: HomeGame[] = [
   {
     key: 'trade',
     name: 'Trade',
-    desc: 'Read the swing from your side — are you up, down, or dead even?',
+    desc: 'Read the swing from your side. Are you up, down, or dead even?',
     path: '/trade',
     mode: 'trade'
   },
