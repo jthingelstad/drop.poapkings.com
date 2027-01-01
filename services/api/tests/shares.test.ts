@@ -570,7 +570,7 @@ describe("published badge link", () => {
       event("GET", `/share/${playerTag}/badge/${slug}/4`),
     );
     const alt =
-      "Drop King earned the Clockbreaker badge at the 35s milestone, rung 4 of 12. The milestone recognizes fastest surge run.";
+      "Drop King earned the Clockbreaker badge at the 35s milestone, rung 4 of 12. What it counts: fastest surge run.";
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain(
       `<link rel="canonical" href="${badgeUrl}">`,

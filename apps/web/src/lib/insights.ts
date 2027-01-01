@@ -181,5 +181,5 @@ export function insightPhrase(ins: Insights): string {
   if (ins.hasTiming && ins.slowestBandLabel) return `you bleed time on ${ins.slowestBandLabel} cost cards`
   if (ins.biasLine) return ins.biasLine
   if (ins.accuracyPct >= 90) return 'clean read across the board'
-  return 'solid — now drill the misses'
+  return 'solid, now drill the misses'
 }

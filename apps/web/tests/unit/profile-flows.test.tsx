@@ -62,7 +62,7 @@ describe('insights extra branches', () => {
     // Every band is present but empty.
     expect(ins.bands.map((b) => b.total)).toEqual([0, 0, 0, 0, 0])
     // With no signal, the phrase falls through to the encouraging default.
-    expect(insightPhrase(ins)).toBe('solid — now drill the misses')
+    expect(insightPhrase(ins)).toBe('solid, now drill the misses')
   })
 
   it('reports a per-type underestimate bias when one type dominates', () => {
@@ -538,7 +538,7 @@ describe('Profile interactive flows', () => {
     await fire(byText(container, 'Settings') as Element)
     const settings = container.querySelector('.ed-settings') as HTMLElement
     expect(settings).not.toBeNull()
-    expect(settings.textContent).toContain('Preferences are per-device and never sync.')
+    expect(settings.textContent).toContain('These settings only apply on this device.')
 
     const sound = settings.querySelector('[aria-label="Sound effects"]') as HTMLButtonElement
     const motion = settings.querySelector('[aria-label="Reduce motion"]') as HTMLButtonElement

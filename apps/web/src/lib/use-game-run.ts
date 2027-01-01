@@ -323,7 +323,7 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
     // queued, and reconnecting cannot promote it into an official result.
     if (isOfflineRun(active)) {
       release(active)
-      setRecordingNotice({ state: 'saved', message: 'Offline run complete — not saved' })
+      setRecordingNotice({ state: 'saved', message: 'Offline run complete, not saved' })
       onUnrecorded?.()
       return
     }
@@ -425,7 +425,7 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
           ? 'Practice session complete'
           : seasonBest
             ? 'Local best! Sign in before your next game to record future scores'
-            : 'Played as a guest — sign in before your next game to record scores'
+            : 'Played as a guest. Sign in before your next game to record scores'
       })
       try {
         onRecorded?.()
@@ -465,7 +465,7 @@ export function useGameRun<T extends GameMode>(mode: T, options?: GameRunOptions
         completedAt: result.completedAt
       })
       if (seasonBest && isRecordedMode(result.mode)) {
-        setRecordingNotice({ state: 'saved', message: 'Game recorded — new season best!' })
+        setRecordingNotice({ state: 'saved', message: 'Game recorded. New season best!' })
       }
       window.dispatchEvent(new Event(TROPHY_ROAD_UPDATED_EVENT))
     } catch (error) {

@@ -301,7 +301,7 @@ export default function App() {
 
   const title = screenTitle(route.value)
   useEffect(() => {
-    document.title = title ? `${title} | Elixir Drop` : 'Elixir Drop — Clash Royale Elixir Cost Trainer'
+    document.title = title ? `${title} | Elixir Drop` : 'Elixir Drop: Clash Royale Elixir Cost Trainer'
   }, [title])
 
   // Same routes + data on both layouts; only the surrounding shell differs. The

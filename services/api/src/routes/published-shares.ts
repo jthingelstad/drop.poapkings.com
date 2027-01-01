@@ -73,7 +73,7 @@ function modeDetails(mode: PublishedRunShareItem["mode"]): {
       name: "Surge",
       path: "/surge",
       pitch:
-        "Fifteen cards. One honest clock. Read every elixir cost before the arena reads you.",
+        "Fifteen cards. One clock. Read every elixir cost before the arena reads you.",
     },
     trade: {
       name: "Trade",

@@ -41,7 +41,7 @@ export default function ChargeRing({
       <span class="charge-ring__label">{reconnecting ? 'Reconnecting' : label}</span>
       {reconnecting && (
         <p class="charge-ring__note">
-          {note ?? 'Games still work from this device — boards and badges fill in when Drop is back.'}
+          {note ?? 'Games still work from this device. Boards and badges fill in when Drop is back.'}
         </p>
       )}
     </div>

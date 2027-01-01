@@ -724,7 +724,7 @@ describe('DesktopNav', () => {
     draw(<DesktopNav />)
 
     const shortcut = host.querySelector<HTMLButtonElement>('.ed-desktop__me')!
-    expect(shortcut.getAttribute('aria-label')).toBe('Knight Main — 60 XP — open You')
+    expect(shortcut.getAttribute('aria-label')).toBe('Knight Main, 60 XP, open You')
     expect(shortcut.querySelector('.ed-desktop__xp')?.textContent).toBe('60 XP')
     expect(shortcut.querySelector('.player-avatar img')?.getAttribute('alt')).toBe('Knight profile picture')
 
@@ -803,7 +803,7 @@ describe('DesktopAside data states', () => {
 
     draw(<DesktopAside />)
 
-    expect(host.textContent).toContain('Offline — reconnect for recent runs.')
+    expect(host.textContent).toContain('Offline. Reconnect for recent runs.')
     expect(host.textContent).not.toContain('Loading…')
     expect(apiMock.getActivity).not.toHaveBeenCalled()
   })

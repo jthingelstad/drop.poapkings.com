@@ -706,7 +706,7 @@ describe('useGameRun', () => {
     // no badges, no XP.
     expect(completeRun).not.toHaveBeenCalled()
     expect(recordRecentRun).not.toHaveBeenCalled()
-    expect(recordingNotice.value).toMatchObject({ state: 'saved', message: 'Offline run complete — not saved' })
+    expect(recordingNotice.value).toMatchObject({ state: 'saved', message: 'Offline run complete, not saved' })
   })
 
   it('deals a ranked mode locally when its start request establishes an API outage', async () => {
@@ -743,7 +743,7 @@ describe('useGameRun', () => {
     expect(recordRecentRun).not.toHaveBeenCalled()
     expect(onRecorded).not.toHaveBeenCalled()
     expect(onUnrecorded).toHaveBeenCalledTimes(1)
-    expect(recordingNotice.value).toMatchObject({ state: 'saved', message: 'Offline run complete — not saved' })
+    expect(recordingNotice.value).toMatchObject({ state: 'saved', message: 'Offline run complete, not saved' })
   })
 
   it('records every run the same way, with no hold and no review status', async () => {

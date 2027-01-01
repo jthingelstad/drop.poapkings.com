@@ -168,7 +168,7 @@ export function HomeHeroCarousel({ data, game }: { data: HomeData; game: HomeGam
           <button
             type="button"
             class="ed-hero-carousel__me"
-            aria-label={`${me.publicName || PUBLIC_NAME_FALLBACK} — ${me.xp.toLocaleString()} XP — open You`}
+            aria-label={`${me.publicName || PUBLIC_NAME_FALLBACK}, ${me.xp.toLocaleString()} XP, open You`}
             onClick={() => navigate('/profile')}
           >
             <span class="ed-hero-carousel__xp" aria-hidden="true">
